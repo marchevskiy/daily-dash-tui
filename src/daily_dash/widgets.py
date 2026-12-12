@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from typing import Any
 
 from rich.console import Group
@@ -345,8 +346,11 @@ class SmartHomePane(ResponsivePane):
             self.refresh_view()
             self._persist_devices()
         elif dtype == "thermostat":
-            curr_target = float(dev.get("target_f", 70))
-            dev["target_f"] = round(max(55.0, min(85.0, curr_target + direction * 1.0)), 1)
+            curr_target = float(dev.get("target_f", 67))
+            new_target = round(max(55.0, min(85.0, curr_target + direction * 1.0)), 1)
+            dev["target_f"] = new_target
+            amb = float(dev.get("temp_f", 66))
+            dev["hvac_mode"] = "Heating" if amb < new_target else "Idle"
             dev["state"] = format_smart_device_state(dev)
             self.refresh_view()
             self._persist_devices()
@@ -713,7 +717,7 @@ class TasksEmailPane(ResponsivePane):
 
 
 class CalendarPane(ResponsivePane):
-    """Pane 5: High-Level Daily Calendar & Up-Next Timeline."""
+    """Pane 5: High-Level Today's Calendar & Up-Next Timeline (strictly filtered to today)."""
 
     DEFAULT_CSS = """
     CalendarPane {
@@ -731,26 +735,100 @@ class CalendarPane(ResponsivePane):
 
     def __init__(self, config: dict[str, Any], **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        self.border_title = " 📅 Daily Calendar & Schedule [g: Google Sync] "
         self.events: list[dict[str, Any]] = list(config.get("calendar_events", []))
+        self.synced_date: str = str(config.get("calendar_synced_date", ""))
+        self.calendar_source: str = str(config.get("calendar_source", ""))
+        today_label = datetime.date.today().strftime("%a, %b %d")
+        self.border_title = f" 📅 Today's Calendar ({today_label}) [g: Sync] "
 
-    def reload_events(self, events: list[dict[str, Any]]) -> None:
+    def reload_events(
+        self,
+        events: list[dict[str, Any]],
+        synced_date: str | None = None,
+        source: str | None = None,
+    ) -> None:
         self.events = list(events)
+        if synced_date is not None:
+            self.synced_date = synced_date
+        if source is not None:
+            self.calendar_source = source
+        today_label = datetime.date.today().strftime("%a, %b %d")
+        self.border_title = f" 📅 Today's Calendar ({today_label}) [g: Sync] "
         self.refresh_view()
 
     def on_mount(self) -> None:
         self.refresh_view()
 
+    def _today_events_with_live_status(self) -> tuple[list[dict[str, Any]], bool]:
+        """Filter to strictly today's events and recompute completed/up_next against current time.
+        Returns `(today_events, is_stale)`.
+        """
+        now_local = datetime.datetime.now()
+        today_iso = now_local.date().isoformat()
+
+        todays_raw: list[dict[str, Any]] = []
+        for ev in self.events:
+            ev_date = str(ev.get("date", "")).strip()
+            if ev_date:
+                if ev_date == today_iso:
+                    todays_raw.append(dict(ev))
+            elif self.synced_date == today_iso:
+                todays_raw.append(dict(ev))
+
+        is_stale = (self.synced_date != today_iso) and len(todays_raw) == 0
+
+        now_hm = now_local.strftime("%H:%M")
+        up_next_assigned = False
+        enriched: list[dict[str, Any]] = []
+
+        for ev in todays_raw:
+            t_str = str(ev.get("time", "")).strip()
+            if t_str == "All Day" or "-" not in t_str:
+                ev["status"] = "upcoming"
+            else:
+                parts = [p.strip() for p in t_str.split("-", 1)]
+                start_hm = parts[0] if len(parts) > 0 else "00:00"
+                end_hm = parts[1] if len(parts) > 1 else start_hm
+                if end_hm < now_hm:
+                    ev["status"] = "completed"
+                elif not up_next_assigned and end_hm >= now_hm:
+                    ev["status"] = "up_next"
+                    up_next_assigned = True
+                else:
+                    ev["status"] = "upcoming"
+            enriched.append(ev)
+
+        return enriched, is_stale
+
     def _build_renderable(self) -> Group:
         _, h, is_zoomed = self._dims()
-        up_next = next((e for e in self.events if e.get("status") == "up_next"), None)
+        today_label = datetime.date.today().strftime("%a, %b %d, %Y")
+        today_events, is_stale = self._today_events_with_live_status()
+
+        up_next = next((e for e in today_events if e.get("status") == "up_next"), None)
         banner = Text()
-        if up_next:
+        if is_stale:
+            banner.append(f"⚠️ Not synced for {today_label} ", style="bold yellow")
+            banner.append("• Press 'g' or run: dailydash --setup-calendar", style="grey78")
+        elif up_next:
             banner.append("🔔 UP NEXT: ", style="bold bright_magenta")
             banner.append(f"{up_next.get('title')} ", style="bold white")
             banner.append(f"({up_next.get('time')} @ {up_next.get('location')})", style="bright_cyan")
+        elif today_events:
+            banner.append(f"✨ {today_label}: ", style="bold green")
+            banner.append(f"{len(today_events)} event(s) • All remaining clear", style="white")
         else:
-            banner.append("✨ No immediate conflicts", style="bold green")
+            src_note = f" ({self.calendar_source})" if self.calendar_source else ""
+            banner.append(f"✨ {today_label}: No events scheduled today{src_note}", style="bold green")
+
+        if is_stale:
+            hint = Text(
+                "Cached events from an older date were hidden so stale schedules never appear.\n"
+                "Run `dailydash --setup-calendar` to add your Google Calendar .ics URL (zero OAuth)\n"
+                "or allow macOS Calendar.app access, then press 'g' to sync live.",
+                style="grey70",
+            )
+            return Group(banner, _pane_divider(), hint)
 
         table = Table(
             show_header=True,
@@ -770,10 +848,11 @@ class CalendarPane(ResponsivePane):
             "Health": "yellow",
             "Family": "magenta",
             "Hockey": "bright_blue",
+            "macOS": "bright_cyan",
         }
 
-        max_ev = len(self.events) if is_zoomed else max(6, h - 5)
-        for ev in self.events[:max_ev]:
+        max_ev = len(today_events) if is_zoomed else max(6, h - 5)
+        for ev in today_events[:max_ev]:
             st = ev.get("status", "upcoming")
             cal = ev.get("calendar", "Family")
             if st == "completed":

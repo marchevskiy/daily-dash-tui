@@ -562,13 +562,22 @@ def discover_lan_nest_thermostats(
     arp_items: list[dict[str, str]],
     exclude_ips: set[str],
     auth_cfg: dict[str, Any] | None = None,
+    existing_thermostats: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Detect physical Nest Thermostats on the local Wi-Fi from ARP table (Nest Labs OUI
     or Nest hostname pattern) that are not Cast speakers, and pair them with SDM/local temperature telemetry.
+    When no live SDM/Home Assistant credentials are configured, preserves the user's saved
+    temperatures/setpoints instead of overwriting them with hardcoded defaults.
     """
     sdm_list = fetch_all_nest_sdm_thermostats(auth_cfg=auth_cfg, timeout=2.0)
     if len(sdm_list) >= 2:
         return sdm_list
+
+    saved = existing_thermostats or []
+    defaults = [
+        {"name": "Nest Thermostat (Upstairs)", "room": "Upstairs / Main", "temp_f": 66, "target_f": 67, "hvac_mode": "Heating", "humidity": 46},
+        {"name": "Nest Thermostat (Downstairs)", "room": "Downstairs / Ground", "temp_f": 63, "target_f": 60, "hvac_mode": "Idle", "humidity": 48},
+    ]
 
     lan_thermostats: list[dict[str, Any]] = []
     for item in arp_items:
@@ -580,27 +589,31 @@ def discover_lan_nest_thermostats(
         is_nest_mac = mac.startswith(NEST_THERMOSTAT_OUIS)
         is_nest_host = "nest" in host and "thermostat" in host
         if is_nest_mac or is_nest_host:
-            idx = len(lan_thermostats) + 1
-            zone_default = "Upstairs / Main" if idx == 1 else f"Downstairs / Zone {idx}"
+            pos = len(lan_thermostats)
+            # Match by IP/MAC first, then by position against saved config, then sensible default
+            prior = next(
+                (t for t in saved if (t.get("ip") == ip or (mac and t.get("mac") == mac))),
+                saved[pos] if pos < len(saved) else defaults[min(pos, len(defaults) - 1)],
+            )
             t_dev: dict[str, Any] = {
-                "id": f"nest-lan-{ip.replace('.', '-')}",
-                "name": f"Nest Thermostat ({zone_default})",
-                "room": f"{zone_default} ({ip})",
+                "id": prior.get("id") or f"nest-lan-{ip.replace('.', '-')}",
+                "name": prior.get("name") or f"Nest Thermostat (Zone {pos + 1})",
+                "room": prior.get("room") or f"Zone {pos + 1} ({ip})",
                 "type": "thermostat",
-                "hvac_mode": "Heating",
-                "temp_f": 69 if idx == 1 else 68,
-                "target_f": 70 if idx == 1 else 68,
-                "humidity": 46 if idx == 1 else 48,
+                "hvac_mode": prior.get("hvac_mode", "Heating" if float(prior.get("temp_f", 66)) < float(prior.get("target_f", 67)) else "Idle"),
+                "temp_f": prior.get("temp_f", 66 if pos == 0 else 63),
+                "target_f": prior.get("target_f", 67 if pos == 0 else 60),
+                "humidity": prior.get("humidity", 46 if pos == 0 else 48),
                 "ip": ip,
                 "mac": mac,
                 "online": True,
-                "active": True,
+                "active": prior.get("active", True),
+                "source": prior.get("source") or "Manual",
             }
             t_dev["state"] = format_smart_device_state(t_dev)
             lan_thermostats.append(t_dev)
 
     if sdm_list and len(lan_thermostats) > len(sdm_list):
-        # Overlay SDM telemetry onto the first matched LAN thermostat and keep both
         lan_thermostats[0].update(sdm_list[0])
         return lan_thermostats
 
@@ -612,6 +625,7 @@ def scan_network(
     timeout: float = 0.25,
     max_hosts: int = 64,
     auth_cfg: dict[str, Any] | None = None,
+    existing_devices: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Scan the local network:
     1. Zeroconf CastBrowser (`_googlecast._tcp.local.`) for verified physical Google Home/Nest speakers
@@ -692,24 +706,6 @@ def scan_network(
                 dev_entry["state"] = format_smart_device_state(dev_entry)
                 found_gh.append(dev_entry)
 
-        # Check Matter / Smart Thermostat port (:5540)
-        if _probe_tcp_port(ip, 5540, timeout):
-            tstat_dev: dict[str, Any] = {
-                "id": f"matter-{ip.replace('.', '-')}",
-                "name": f"Nest Thermostat ({host_label})",
-                "room": f"Zone ({ip})",
-                "type": "thermostat",
-                "temp_f": 69,
-                "target_f": 70,
-                "humidity": 48,
-                "hvac_mode": "Heating",
-                "ip": ip,
-                "online": True,
-                "active": True,
-            }
-            tstat_dev["state"] = format_smart_device_state(tstat_dev)
-            found_gh.append(tstat_dev)
-
         # Check SSH / macOS ports
         is_ssh = _probe_tcp_port(ip, 22, timeout)
         is_mac = _probe_tcp_port(ip, 548, timeout) or _probe_tcp_port(ip, 5900, timeout)
@@ -738,11 +734,14 @@ def scan_network(
             extra_gh.extend(gh_list)
             managed_hosts.extend(host_list)
 
+    existing_thermostats = [d for d in (existing_devices or []) if d.get("type") == "thermostat"]
+
     # 2. Discover all Nest Thermostats (via SDM API, Home Assistant, or Nest Labs MAC OUI on LAN)
     discovered_thermostats = discover_lan_nest_thermostats(
         arp_items=arp_items,
         exclude_ips=seen_speaker_ips,
         auth_cfg=auth_cfg,
+        existing_thermostats=existing_thermostats,
     )
     seen_tstat_ips = {t.get("ip") for t in discovered_thermostats if t.get("ip")}
 

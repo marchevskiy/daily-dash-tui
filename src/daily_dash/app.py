@@ -103,11 +103,15 @@ class DailyDashApp(App[None]):
         self.query_one("#pane-system").focus()
         intervals = self.config.get("refresh_intervals", {})
         sys_sec = float(intervals.get("system_metrics_sec", 2.0))
+        cal_sec = float(intervals.get("calendar_sec", 300.0))
         self.set_interval(sys_sec, self._tick_system)
         self.set_interval(1.0, self._tick_second)
+        self.set_interval(60.0, self._tick_calendar_clock)
         if not self.offline:
+            self.set_interval(cal_sec, self._periodic_calendar_sync)
             self.run_worker(self._refresh_weather(), exclusive=True)
             self.run_worker(self._worker_refresh_smart_home(), exclusive=False)
+            self.run_worker(self._worker_sync_google(silent=True), exclusive=False)
 
     def _tick_system(self) -> None:
         for pane in self.query(SystemMonitorPane):
@@ -116,6 +120,13 @@ class DailyDashApp(App[None]):
     def _tick_second(self) -> None:
         for pane in self.query(CommunityExtrasPane):
             pane.tick_second()
+
+    def _tick_calendar_clock(self) -> None:
+        for pane in self.query(CalendarPane):
+            pane.refresh_view()
+
+    def _periodic_calendar_sync(self) -> None:
+        self.run_worker(self._worker_sync_google(silent=True), exclusive=False)
 
     async def _refresh_weather(self) -> None:
         prof = self.config.get("profile", {})
@@ -172,11 +183,16 @@ class DailyDashApp(App[None]):
                 pane.refresh_view()
 
     def action_refresh_all(self) -> None:
-        self.query_one(SystemMonitorPane).refresh_metrics()
-        self.query_one(CommunityExtrasPane).tick_second()
+        for pane in self.query(SystemMonitorPane):
+            pane.refresh_metrics()
+        for pane in self.query(CommunityExtrasPane):
+            pane.tick_second()
+        for pane in self.query(CalendarPane):
+            pane.refresh_view()
         if not self.offline:
             self.run_worker(self._refresh_weather(), exclusive=True)
             self.run_worker(self._worker_refresh_smart_home(), exclusive=False)
+            self.run_worker(self._worker_sync_google(silent=True), exclusive=False)
 
     async def _worker_refresh_smart_home(self) -> None:
         from daily_dash.discovery import refresh_smart_devices_telemetry
@@ -190,28 +206,41 @@ class DailyDashApp(App[None]):
             pane.refresh_view()
 
     def action_sync_google(self) -> None:
-        self.notify("Syncing Google Calendar, Tasks & Apps Script Automations...", title="Google Workspace")
-        self.run_worker(self._worker_sync_google(), exclusive=False)
+        self.notify("Syncing today's Calendar, Tasks & Apps Script Automations...", title="Calendar & Google Sync")
+        self.run_worker(self._worker_sync_google(silent=False), exclusive=False)
 
-    async def _worker_sync_google(self) -> None:
+    async def _worker_sync_google(self, silent: bool = False) -> None:
         await asyncio.to_thread(sync_config_with_google, self.config)
         await asyncio.to_thread(save_config, self.config)
-        self.query_one(TasksEmailPane).reload_tasks(self.config.get("tasks", []))
-        self.query_one(CalendarPane).reload_events(self.config.get("calendar_events", []))
-        self.query_one(CommunityExtrasPane).reload_automations(self.config.get("automations", []))
-        self.notify(
-            f"Synced {len(self.config.get('calendar_events', []))} events, "
-            f"{len(self.config.get('tasks', []))} tasks & "
-            f"{len(self.config.get('automations', []))} automations",
-            title="Google Sync Complete",
-        )
+        for pane in self.query(TasksEmailPane):
+            pane.reload_tasks(self.config.get("tasks", []))
+        for pane in self.query(CalendarPane):
+            pane.reload_events(
+                self.config.get("calendar_events", []),
+                synced_date=self.config.get("calendar_synced_date"),
+                source=self.config.get("calendar_source"),
+            )
+        for pane in self.query(CommunityExtrasPane):
+            pane.reload_automations(self.config.get("automations", []))
+        if not silent:
+            src = self.config.get("calendar_source") or "local"
+            self.notify(
+                f"Synced {len(self.config.get('calendar_events', []))} today events ({src}), "
+                f"{len(self.config.get('tasks', []))} tasks & "
+                f"{len(self.config.get('automations', []))} automations",
+                title="Sync Complete",
+            )
 
     def action_scan_lan(self) -> None:
         self.notify("Scanning local network (mDNS / Cast / Nest Thermostat)...", title="LAN Discovery")
         self.run_worker(self._worker_scan_lan(), exclusive=False)
 
     async def _worker_scan_lan(self) -> None:
-        res = await asyncio.to_thread(scan_network, auth_cfg=self.config.get("smart_home_auth"))
+        res = await asyncio.to_thread(
+            scan_network,
+            auth_cfg=self.config.get("smart_home_auth"),
+            existing_devices=self.config.get("google_home_devices"),
+        )
         self.config["google_home_devices"] = merge_discovered_devices(
             self.config.get("google_home_devices", []),
             res.get("google_home_devices", []),
@@ -219,8 +248,10 @@ class DailyDashApp(App[None]):
         if res.get("managed_hosts"):
             self.config["managed_hosts"] = list(res["managed_hosts"])[:8]
         await asyncio.to_thread(save_config, self.config)
-        self.query_one(SmartHomePane).reload_devices(self.config.get("google_home_devices", []))
-        self.query_one(SystemMonitorPane).refresh_metrics()
+        for pane in self.query(SmartHomePane):
+            pane.reload_devices(self.config.get("google_home_devices", []))
+        for pane in self.query(SystemMonitorPane):
+            pane.refresh_metrics()
         self.notify(
             f"Discovered {len(res.get('managed_hosts', []))} hosts & {len(res.get('google_home_devices', []))} smart devices on {res.get('subnet')}",
             title="LAN Scan Complete",

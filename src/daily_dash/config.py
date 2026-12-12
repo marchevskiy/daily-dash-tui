@@ -36,6 +36,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "calendar_sec": 300.0,
         "smart_home_sec": 15.0,
     },
+    "calendar_ics_urls": [],
+    "calendar_synced_date": "2026-12-12",
+    "calendar_source": "Google Calendar CLI",
     "automations": [
         {
             "name": "Weekly Family & Schedule Planner",
@@ -43,9 +46,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "status": "HEALTHY",
             "runtime": "V8",
             "timezone": "America/Los_Angeles",
-            "last_checked": "2026-11-25 08:18 PST",
-            "last_updated": "2026-11-22",
-            "details": "Verified: Weekly Family Plan Draft (Nov 23 - Nov 27, 2026)",
+            "last_checked": "2026-12-08 09:44 PST",
+            "last_updated": "2026-12-07",
+            "details": "Verified: Weekly Family Plan Draft (Dec 7 - Dec 11, 2026)",
         },
         {
             "name": "Eddie's List Monthly Calendar Sync",
@@ -53,9 +56,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "status": "HEALTHY",
             "runtime": "V8",
             "timezone": "America/Los_Angeles",
-            "last_checked": "2026-11-25 08:18 PST",
+            "last_checked": "2026-12-08 09:44 PST",
             "last_updated": "2026-11-21",
-            "details": "Synced monthly SF comedy/events to Eddie's List calendar",
+            "details": "Synced monthly SF events to Eddie's List calendar",
         },
         {
             "name": "Reddit Digest",
@@ -63,7 +66,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "status": "HEALTHY",
             "runtime": "V8",
             "timezone": "America/Los_Angeles",
-            "last_checked": "2026-11-25 08:18 PST",
+            "last_checked": "2026-12-08 09:44 PST",
             "last_updated": "2026-11-20",
             "details": "Daily digest email active (1 deployment)",
         },
@@ -73,7 +76,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "status": "HEALTHY",
             "runtime": "V8",
             "timezone": "America/Mexico_City",
-            "last_checked": "2026-11-25 08:18 PST",
+            "last_checked": "2026-12-08 09:44 PST",
             "last_updated": "2021-09-17",
             "details": "Auto-archive filter deployment active",
         },
@@ -94,10 +97,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "room": "Upstairs / Main",
             "type": "thermostat",
             "hvac_mode": "Heating",
-            "temp_f": 69,
-            "target_f": 70,
+            "temp_f": 66,
+            "target_f": 67,
             "humidity": 46,
-            "state": "Heating • Now: 69°F | Set: 70°F • 46% RH",
+            "source": "Manual",
+            "state": "Heating • Now: 66°F | Set: 67°F • 46% RH • [Manual]",
             "online": True,
             "active": True,
         },
@@ -106,11 +110,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "name": "Nest Thermostat (Downstairs)",
             "room": "Downstairs / Ground",
             "type": "thermostat",
-            "hvac_mode": "Heating",
-            "temp_f": 68,
-            "target_f": 68,
+            "hvac_mode": "Idle",
+            "temp_f": 63,
+            "target_f": 60,
             "humidity": 48,
-            "state": "Heating • Now: 68°F | Set: 68°F • 48% RH",
+            "source": "Manual",
+            "state": "Idle • Now: 63°F | Set: 60°F • 48% RH • [Manual]",
             "online": True,
             "active": True,
         },
@@ -139,7 +144,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "title": "Check/replace forced-air furnace filter (MERV 8-11 / MERV 13)",
             "priority": "P1",
             "project": "SF Home",
-            "due": "Nov Maint",
+            "due": "Seasonal",
             "done": False,
         },
         {
@@ -171,7 +176,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "title": "Seal stucco cracks around parapet walls & inspect skylight curb flashing",
             "priority": "P2",
             "project": "Q4 CapEx",
-            "due": "Nov-Dec",
+            "due": "Dec",
             "done": False,
         },
         {
@@ -179,7 +184,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "title": "Camera-scope cast-iron/clay sewer lateral to street trap",
             "priority": "P3",
             "project": "Q4 CapEx",
-            "due": "Nov-Jan",
+            "due": "Dec-Jan",
             "done": False,
         },
     ],
@@ -187,27 +192,27 @@ DEFAULT_CONFIG: dict[str, Any] = {
         {
             "sender": "Apps Script Monitor",
             "subject": "[HEALTHY] All 4 scripts (Family Planner, Eddie's List, Reddit, Archive) V8 OK",
-            "time": "08:18 PST",
+            "time": "Dec 8",
             "unread": True,
             "tag": "Automation",
         },
         {
-            "sender": "Villa de Kapuso YMCA",
-            "subject": "Reminder: Daycare Full Closure Thu Nov 26 – Fri Nov 27 (Thanksgiving)",
+            "sender": "SF Treasurer / Tax",
+            "subject": "Reminder: Property Taxes Due (1st Installment Deadline)",
             "time": "Today",
             "unread": True,
-            "tag": "Family",
+            "tag": "Finance",
         },
         {
-            "sender": "SF Botanical Garden",
-            "subject": "Tickets Ready: Lightscape at Gardens of Golden Gate Park (5:00 PM)",
+            "sender": "Holiday Potluck",
+            "subject": "Today 3:00 PM – 6:30 PM @ 1225 Harrison Ave, Redwood City",
             "time": "Today",
             "unread": True,
             "tag": "Events",
         },
         {
             "sender": "Reddit Digest Script",
-            "subject": "Daily Automated Digest delivered from Apps Script (1Kf1xh...)",
+            "subject": "Daily Automated Digest delivered from Apps Script",
             "time": "07:00 PST",
             "unread": False,
             "tag": "Digest",
@@ -215,78 +220,56 @@ DEFAULT_CONFIG: dict[str, Any] = {
     ],
     "calendar_events": [
         {
-            "time": "07:00 - 07:30",
-            "title": "[Alex] Wake up with Leo",
-            "location": "SF Rowhouse",
-            "status": "completed",
+            "date": "2026-12-12",
+            "time": "All Day",
+            "title": "Property Taxes Due",
+            "location": "SF / Home",
+            "status": "upcoming",
             "calendar": "Family",
         },
         {
-            "time": "08:00 - 08:30",
-            "title": "[MJ] Morning Kosmo Walk (after 7a call)",
-            "location": "Neighborhood",
-            "status": "completed",
+            "date": "2026-12-12",
+            "time": "07:00 - 14:00",
+            "title": "Alemany Farmers Market",
+            "location": "100 Alemany Blvd",
+            "status": "upcoming",
             "calendar": "Family",
         },
         {
-            "time": "08:30 - 08:50",
-            "title": "[MJ] Leo Daycare Drop-off",
-            "location": "Villa de Kapuso",
-            "status": "completed",
+            "date": "2026-12-12",
+            "time": "08:00 - 13:00",
+            "title": "Noe Valley Farmers Market",
+            "location": "Noe Valley Town Square",
+            "status": "upcoming",
             "calendar": "Family",
         },
         {
+            "date": "2026-12-12",
             "time": "09:00 - 13:00",
-            "title": "Daly City Farmers Market (Pre-Thanksgiving)",
-            "location": "Serramonte Ctr",
+            "title": "Daly City Farmers Market at Serramonte",
+            "location": "Serramonte Center",
+            "status": "upcoming",
+            "calendar": "Family",
+        },
+        {
+            "date": "2026-12-12",
+            "time": "10:00 - 12:00",
+            "title": "Original Joe's Westlake",
+            "location": "11 Glenwood Avenue",
+            "status": "completed",
+            "calendar": "Family",
+        },
+        {
+            "date": "2026-12-12",
+            "time": "15:00 - 18:30",
+            "title": "Holiday Potluck!",
+            "location": "1225 Harrison Ave",
             "status": "up_next",
-            "calendar": "Family",
-        },
-        {
-            "time": "15:30 - 16:00",
-            "title": "[MJ] Afternoon Kosmo Walk (before 4:54p sunset)",
-            "location": "Before Dark",
-            "status": "upcoming",
-            "calendar": "Family",
-        },
-        {
-            "time": "16:30 - 16:50",
-            "title": "[MJ] Leo Daycare Pick-up (<8h)",
-            "location": "Villa de Kapuso",
-            "status": "upcoming",
-            "calendar": "Family",
-        },
-        {
-            "time": "17:00 - 18:30",
-            "title": "Lightscape at Gardens of Golden Gate Park",
-            "location": "GGP Botanical",
-            "status": "upcoming",
-            "calendar": "Family",
-        },
-        {
-            "time": "17:15 - 18:00",
-            "title": "[MJ] Dinner (Takeout / Sheet-Pan Chicken)",
-            "location": "Home",
-            "status": "upcoming",
-            "calendar": "Family",
-        },
-        {
-            "time": "18:00 - 18:25",
-            "title": "[Alex] Leo Bath Time",
-            "location": "Home",
-            "status": "upcoming",
-            "calendar": "Family",
-        },
-        {
-            "time": "19:00 - 20:00",
-            "title": "[MJ] Leo Bed Time",
-            "location": "Home",
-            "status": "upcoming",
             "calendar": "Family",
         },
     ],
     "habits": [
-        {"name": "Walk Kosmo before 4:54 PM SF Sunset", "streak": 18, "done_today": True},
+        {"name": "Walk Kosmo before SF Sunset (~4:52 PM)", "streak": 18, "done_today": True},
         {"name": "Leo Daycare Pick-up under 8hr window", "streak": 14, "done_today": True},
         {"name": "Ground Floor Humidity 40-55% & Scupper Check", "streak": 9, "done_today": False},
         {"name": "Leave Front-Load Washer Door Ajar", "streak": 27, "done_today": True},
@@ -368,10 +351,24 @@ def write_sample_config(
     scan_lan: bool = False,
     subnet: str | None = None,
 ) -> Path:
-    """Write a personalized config.yaml to disk, optionally pulling live Google Workspace
-    data and scanning the local network for Google Home / LAN hosts.
+    """Write a personalized config.yaml to disk, preserving any existing `smart_home_auth`
+    credentials and `calendar_ics_urls`, optionally pulling live Calendar/Google Docs data
+    and scanning the local network for Google Home / LAN hosts.
     """
+    path = Path(target_path)
     cfg = copy.deepcopy(DEFAULT_CONFIG)
+
+    # Preserve existing user credentials & custom .ics URLs if updating an existing config
+    if path.exists():
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                prev = yaml.safe_load(fh) or {}
+            if isinstance(prev.get("smart_home_auth"), dict):
+                cfg["smart_home_auth"].update(prev["smart_home_auth"])
+            if isinstance(prev.get("calendar_ics_urls"), list) and prev["calendar_ics_urls"]:
+                cfg["calendar_ics_urls"] = prev["calendar_ics_urls"]
+        except Exception:
+            pass
 
     if sync_google:
         from daily_dash.google_sync import sync_config_with_google
@@ -381,7 +378,11 @@ def write_sample_config(
     if scan_lan:
         from daily_dash.discovery import scan_network
 
-        discovered = scan_network(subnet=subnet, auth_cfg=cfg.get("smart_home_auth"))
+        discovered = scan_network(
+            subnet=subnet,
+            auth_cfg=cfg.get("smart_home_auth"),
+            existing_devices=cfg.get("google_home_devices"),
+        )
         cfg["google_home_devices"] = merge_discovered_devices(
             cfg.get("google_home_devices", []),
             discovered.get("google_home_devices", []),
@@ -389,4 +390,4 @@ def write_sample_config(
         if discovered.get("managed_hosts"):
             cfg["managed_hosts"] = list(discovered["managed_hosts"])[:8]
 
-    return save_config(cfg, target_path)
+    return save_config(cfg, path)

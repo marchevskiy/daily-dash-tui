@@ -21,21 +21,24 @@ refresh_intervals:
   weather_sec: 900.0
   calendar_sec: 300.0
   smart_home_sec: 15.0
+calendar_ics_urls: []
+calendar_synced_date: '2026-12-12'
+calendar_source: Google Calendar CLI
 automations:
 - name: Weekly Family & Schedule Planner
   script_id: 1muxR2N_g2W1Zj…
   status: HEALTHY
   runtime: V8
-  timezone: America/Los_Angeles
-  last_checked: 2026-11-25 08:18 PST
-  details: Weekly Family Plan & Schedule Draft (Nov 23 - Nov 27, 2026), modified 2026-11-23T02:01:33Z
-  last_updated: '2026-11-22'
+  timezone: America/New_York
+  last_checked: 2026-12-08 09:44 PST
+  details: Weekly Family Plan & Schedule Draft (Dec 7 - Dec 11, 2026), modified 2026-12-07T21:04:17Z
+  last_updated: '2026-12-07'
 - name: Eddie's List Monthly Calendar Sync
   script_id: 1tZofJdyt24HY_…
   status: HEALTHY
   runtime: V8
   timezone: America/Los_Angeles
-  last_checked: 2026-11-25 08:18 PST
+  last_checked: 2026-12-08 09:44 PST
   details: ''
   last_updated: '2026-11-21'
 - name: Reddit Digest
@@ -43,7 +46,7 @@ automations:
   status: HEALTHY
   runtime: V8
   timezone: America/Los_Angeles
-  last_checked: 2026-11-25 08:18 PST
+  last_checked: 2026-12-08 09:44 PST
   details: ''
   last_updated: '2026-11-20'
 - name: Archive Labeled Emails
@@ -51,7 +54,7 @@ automations:
   status: HEALTHY
   runtime: V8
   timezone: America/Mexico_City
-  last_checked: 2026-11-25 08:18 PST
+  last_checked: 2026-12-08 09:44 PST
   details: ''
   last_updated: '2021-09-17'
 smart_home_auth:
@@ -68,21 +71,23 @@ google_home_devices:
   room: Upstairs / Main
   type: thermostat
   hvac_mode: Heating
-  temp_f: 69
-  target_f: 70
+  temp_f: 66
+  target_f: 67
   humidity: 46
-  state: 'Heating • Now: 69°F | Set: 70°F • 46% RH'
+  source: Manual
+  state: 'Heating • Now: 66°F | Set: 67°F • 46% RH • [Manual]'
   online: true
   active: true
 - id: nest-thermostat-downstairs
   name: Nest Thermostat (Downstairs)
   room: Downstairs / Ground
   type: thermostat
-  hvac_mode: Heating
-  temp_f: 68
-  target_f: 68
+  hvac_mode: Idle
+  temp_f: 63
+  target_f: 60
   humidity: 48
-  state: 'Heating • Now: 68°F | Set: 68°F • 48% RH'
+  source: Manual
+  state: 'Idle • Now: 63°F | Set: 60°F • 48% RH • [Manual]'
   online: true
   active: true
 managed_hosts:
@@ -146,97 +151,63 @@ emails:
 - sender: Apps Script Monitor
   subject: '[HEALTHY] All 4 scripts (Family Planner, Eddie''s List, Reddit, Archive)
     V8 OK'
-  time: 08:18 PST
+  time: Dec 8
   unread: true
   tag: Automation
-- sender: Villa de Kapuso YMCA
-  subject: 'Reminder: Daycare Full Closure Thu Nov 26 – Fri Nov 27 (Thanksgiving)'
+- sender: SF Treasurer / Tax
+  subject: 'Reminder: Property Taxes Due (1st Installment Deadline)'
   time: Today
   unread: true
-  tag: Family
-- sender: SF Botanical Garden
-  subject: 'Tickets Ready: Lightscape at Gardens of Golden Gate Park (5:00 PM)'
+  tag: Finance
+- sender: Holiday Potluck
+  subject: Today 3:00 PM – 6:30 PM @ 1225 Harrison Ave, Redwood City
   time: Today
   unread: true
   tag: Events
 - sender: Reddit Digest Script
-  subject: Daily Automated Digest delivered from Apps Script (1Kf1xh...)
+  subject: Daily Automated Digest delivered from Apps Script
   time: 07:00 PST
   unread: false
   tag: Digest
 calendar_events:
 - time: All Day
-  title: Your BenchApp calendar link changed
-  location: SF / Home
-  status: up_next
-  calendar: Hockey
-- time: All Day
-  title: Your BenchApp calendar link changed
+  title: Property Taxes Due
   location: SF / Home
   status: upcoming
-  calendar: Hockey
-- time: 00:00 - 00:00
-  title: (Busy)
-  location: SF / Home
+  calendar: Family
+  date: '2026-12-12'
+- time: 07:00 - 14:00
+  title: Alemany Farmers Market
+  location: 100 Alemany Blvd
   status: upcoming
-  calendar: Work
-- time: 07:00 - 07:30
-  title: '[Alex] Wake up with Leo'
-  location: SF / Home
-  status: completed
   calendar: Family
-- time: 08:00 - 08:30
-  title: '[MJ] Morning Kosmo Walk (after 7a call)'
-  location: SF / Home
-  status: completed
+  date: '2026-12-12'
+- time: 08:00 - 13:00
+  title: Noe Valley Farmers Market
+  location: Noe Valley Town Square
+  status: upcoming
   calendar: Family
-- time: 08:30 - 08:50
-  title: '[MJ] Leo Daycare Drop-off (Villa de Kapuso YMCA)'
-  location: Villa de Kapuso
-  status: completed
-  calendar: Family
+  date: '2026-12-12'
 - time: 09:00 - 13:00
-  title: Daly City Farmers Market at Serramonte (Special Pre-Thanksgiving Market)
+  title: Daly City Farmers Market at Serramonte
   location: Serramonte Center
+  status: upcoming
+  calendar: Family
+  date: '2026-12-12'
+- time: 10:00 - 12:00
+  title: Original Joe's Westlake
+  location: 11 Glenwood Avenue
   status: completed
   calendar: Family
-- time: 15:30 - 16:00
-  title: '[MJ] Afternoon Kosmo Walk (before dark)'
-  location: SF / Home
-  status: upcoming
+  date: '2026-12-12'
+- time: 15:00 - 18:30
+  title: Holiday Potluck!
+  location: 1225 Harrison Ave
+  status: up_next
   calendar: Family
-- time: 16:30 - 16:50
-  title: '[MJ] Leo Daycare Pick-up (<8h)'
-  location: Villa de Kapuso
-  status: upcoming
-  calendar: Family
-- time: 17:00 - 18:30
-  title: Lightscape at Gardens of Golden Gate Park
-  location: San Francisco Botanical Garden
-  status: upcoming
-  calendar: Family
-- time: 17:15 - 18:00
-  title: '[MJ] Dinner (Takeout Night)'
-  location: SF / Home
-  status: upcoming
-  calendar: Family
-- time: 18:00 - 18:25
-  title: '[Alex] Leo Bath Time'
-  location: SF / Home
-  status: upcoming
-  calendar: Family
-- time: 18:00 - 20:00
-  title: (Busy)
-  location: SF / Home
-  status: upcoming
-  calendar: Work
-- time: 19:00 - 20:00
-  title: '[MJ] Leo Bed Time'
-  location: SF / Home
-  status: upcoming
-  calendar: Family
+  date: '2026-12-12'
 habits:
-- name: Walk Kosmo before 4:54 PM SF Sunset
+- name: Walk Kosmo before SF Sunset (~4:52 PM)
   streak: 18
   done_today: true
 - name: Leo Daycare Pick-up under 8hr window

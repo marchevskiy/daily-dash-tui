@@ -12,7 +12,7 @@ DailyDash organizes your daily operational & personal life into **6 distinct, ke
    - Live CPU, Memory, Disk gauges (with dynamic full-width progress bars), per-core sparklines (up to 24 cores in zoom mode), battery/power status, network I/O counters, and a dynamically sized table of top resource-consuming processes (`psutil`).
    - Quick status strip (or full fleet table when zoomed) for your MacBook and discovered LAN machines (`Alex-MacBook-Pro.local`, `nest-wifi-pro-gateway.local`, `poe-nvr-cameras.local`).
 2. **`[2]` 🏠 Google Home, Speakers & Thermostats (Live Volume, Temperatures & LAN Auto-Discovery)**
-   - **Nest Thermostat at Row #1 (`TEMP / VOLUME` column)**: Displays your **Nest Thermostat** at the very top of the pane with ambient temperature (`°F`), target setpoint (`→ °F`), downstairs sensor reading, relative humidity (`% RH`), and HVAC mode (`Heating` / `Eco Mode`). Supports live cloud polling via the **Google Nest Smart Device Management (SDM) API** (`smart_home_auth` in `config.yaml` or `GOOGLE_SDM_PROJECT_ID` + `GOOGLE_SDM_ACCESS_TOKEN` / `GOOGLE_SDM_REFRESH_TOKEN` env vars) or **Home Assistant (`climate.*`)**.
+   - **Dual Nest Thermostats at Rows #1–2 (`NOW / SETPOINT / VOL` column)**: Displays both **Nest Thermostat (Upstairs)** and **Nest Thermostat (Downstairs)** with explicit `Now: X°F | Set: Y°F` readings and HVAC status (`Heating` vs `Idle`). Supports live cloud polling via the **Google Nest Smart Device Management (SDM) API** or **Home Assistant (`climate.*`)** (`dailydash --setup-nest`), and preserves manual readings across LAN scans.
    - **Verified Smart Speaker Discovery & Volume (`pychromecast`)**: Uses Zeroconf `CastBrowser` (`_googlecast._tcp.local.`) and verified Cast TLS (`:8009`) handshakes to find your **exact physical Google Home / Nest speakers**—filtering out virtual speaker groups, router `:8443` false positives, and replacing placeholder entries so you never get duplicate speakers. Pulls real-time **volume percentage (`0–100%`)**, visual volume bars (`🔊 45% ██░░░`), **mute status**, and active media.
    - **Interactive Controls**: Select a speaker or thermostat with `↑`/`↓` (or `j`/`k`) and press **`+` / `-`** (or `←` / `→`) to adjust **Speaker Volume (`±5%`)** or **Thermostat Target Setpoint (`±1°F`)**, or press **`m`** to mute/unmute a Cast speaker on your LAN.
 3. **`[3]` 🌦️ SF Weather & 🌊 Local NOAA Tides**
@@ -21,29 +21,22 @@ DailyDash organizes your daily operational & personal life into **6 distinct, ke
 4. **`[4]` ✅ Tasks & ✉️ Priority Inbox (Live Google Docs Sync)**
    - Syncs directly with your **Shared Shopping List & Weekly Tasks** Google Doc and **1950s SF Home Maintenance Strategy** checklist (`--sync-google` or press `g` inside the TUI).
    - Interactive completion toggling (`Space` / `x`), paired with an unread Priority Inbox & Apps Script Automation summary.
-5. **`[5]` 📅 Daily Calendar & Schedule (Live Google Calendar Sync)**
-   - Syncs directly with your Google Calendars (`mjalexja@gmail.com`, `amarchev91@gmail.com`, `marchevskiy@google.com`, and Hockey calendars `Silver Squids` / `Flying Squids`).
-   - Shows an **Up-Next** banner plus your daily responsibility timeline (`[Alex]` / `[MJ]` Leo wake-up, daycare drop-off/pick-up at Villa de Kapuso YMCA, Kosmo walks before sunset, dinner, bath & bedtime).
+5. **`[5]` 📅 Today's Calendar & Schedule (Auto-Synced Live)**
+   - Automatically syncs **today's** events on launch and every 5 minutes via:
+     1. **Google Calendar Secret `.ics` URLs** (`dailydash --setup-calendar` — zero OAuth required!)
+     2. **Native macOS `Calendar.app`** (`icalBuddy` / `osascript`, automatically reads any Google Calendar synced to Apple Calendar)
+     3. **Connected `gcalendar` CLI**
+   - Strictly filters to **today's date** so stale events from prior days never appear, and dynamically updates `✓ completed` / `▶ UP NEXT` every minute.
 6. **`[6]` 🤖 Daily Automations, 🍅 Focus, Git Pulse, Habits & World Clocks**
    - **🤖 Daily Automations Status**: Live health check parsed directly from your **Google Apps Script Status Log** Google Doc (`Weekly Family & Schedule Planner`, `Eddie's List Monthly Calendar Sync`, `Reddit Digest`, and `Archive Labeled Emails` — runtime V8, timezone, and verified output).
    - **🍅 Pomodoro Focus Timer**: Interactive 25-minute countdown (`p` to start/pause, `r` to reset).
    - **🐙 Git & GitHub Pulse**: Live local repo branch, dirty file counter, and CI status at a glance.
-   - **🔥 Daily Habit Streaks**: Track daily habits (walking Kosmo before 4:54 PM sunset, Leo pickup `<8h`, ground-floor humidity 40–55%) with streak counters (`h` to toggle).
+   - **🔥 Daily Habit Streaks**: Track daily habits (walking Kosmo before SF sunset, Leo pickup `<8h`, ground-floor humidity 40–55%) with streak counters (`h` to toggle).
    - **🌐 World Clocks**: Full-width 2×2 multi-timezone clock grid (`SF / Sunnyvale`, `Chicago (Bulls/Hawks)`, `New York / EST`, `London (Arsenal FC)`).
 
 ---
 
 ## 🚀 Copy-Paste Quick Start & Update (CLI)
-
-### Fresh Clone & Install
-
-```bash
-git clone https://github.com/marchevskiy/daily-dash-tui.git
-cd daily-dash-tui
-pip install -e .
-dailydash --init-config --scan-network
-dailydash
-```
 
 ### Pull Latest Updates & Launch
 
@@ -53,6 +46,16 @@ git pull origin main
 pip install -e .
 dailydash --init-config --scan-network
 dailydash
+```
+
+### Connect Live Calendar (.ics) & Live Nest Thermostats (SDM / Home Assistant)
+
+```bash
+# Connect your Google Calendar Secret .ics URL (or test macOS Calendar.app)
+dailydash --setup-calendar
+
+# Connect Google Nest SDM API / Home Assistant (or update manual readings)
+dailydash --setup-nest
 ```
 
 ---

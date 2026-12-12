@@ -21,8 +21,12 @@ from daily_dash.config import (
     save_config,
     write_sample_config,
 )
-from daily_dash.discovery import scan_network
-from daily_dash.google_sync import sync_config_with_google
+from daily_dash.discovery import (
+    fetch_all_nest_sdm_thermostats,
+    format_smart_device_state,
+    scan_network,
+)
+from daily_dash.google_sync import fetch_live_calendar_events, sync_config_with_google
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -46,17 +50,27 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--init-config",
         action="store_true",
-        help="Generate your personalized config.yaml (auto-syncs Google Workspace if available) and exit",
+        help="Generate your personalized config.yaml (preserves saved auth/.ics URLs and auto-syncs) and exit",
     )
     parser.add_argument(
         "--sync-google",
         action="store_true",
-        help="Pull live Google Calendar events and Google Docs tasks into config.yaml and exit",
+        help="Pull today's live Calendar events, Google Docs tasks, & Apps Script statuses into config.yaml and exit",
+    )
+    parser.add_argument(
+        "--setup-calendar",
+        action="store_true",
+        help="Interactive setup to connect live Google Calendar (.ics secret URLs) or test macOS Calendar.app",
+    )
+    parser.add_argument(
+        "--setup-nest",
+        action="store_true",
+        help="Interactive setup to connect live Google Nest SDM / Home Assistant or update thermostat readings",
     )
     parser.add_argument(
         "--scan-network",
         action="store_true",
-        help="Scan local LAN (mDNS/Bonjour, ARP, Google Cast :8008/:8009, Matter :5540, SSH :22) and update config.yaml",
+        help="Scan local LAN (mDNS/Bonjour, ARP, Google Cast :8009, Nest MAC OUI, SSH :22) and update config.yaml",
     )
     parser.add_argument(
         "--subnet",
@@ -67,7 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--configure",
         action="store_true",
-        help="Run the interactive CLI setup wizard to customize your hosts, devices, and Google Workspace sync",
+        help="Run the interactive CLI setup wizard to customize your hosts, devices, and Calendar sync",
     )
     parser.add_argument(
         "--offline",
@@ -108,11 +122,149 @@ def _print_scan_results(console: Console, result: dict[str, Any]) -> None:
     console.print(table)
 
 
+def _run_setup_calendar(console: Console, config: dict[str, Any], target_path: Path) -> Path:
+    console.print(
+        Panel.fit(
+            "[bold magenta]DailyDash — Live Calendar Setup (Zero-OAuth .ics or macOS Calendar)[/bold magenta]\n"
+            "In Google Calendar (web) → Settings → select your calendar (e.g. mjalexja@gmail.com)\n"
+            "→ Integrate calendar → copy [bold]Secret address in iCal format[/bold] (ends in .ics).\n"
+            "DailyDash also automatically checks macOS Calendar.app on MacBooks!",
+            border_style="magenta",
+        )
+    )
+
+    ics_list: list[dict[str, str]] = list(config.get("calendar_ics_urls") or [])
+    if ics_list:
+        console.print(f"[cyan]Currently configured .ics calendars ({len(ics_list)}):[/cyan]")
+        for item in ics_list:
+            name = item.get("name", "Calendar") if isinstance(item, dict) else "Calendar"
+            url = item.get("url", "") if isinstance(item, dict) else str(item)
+            console.print(f"  • [bold]{name}[/bold]: {url[:60]}...")
+        if Confirm.ask("Clear existing .ics URLs and re-enter?", default=False):
+            ics_list = []
+
+    while True:
+        url = Prompt.ask("Paste Google Calendar .ics URL (or press Enter to finish)", default="").strip()
+        if not url:
+            break
+        label = Prompt.ask("Calendar label (e.g. Family, Personal, Work)", default="Family").strip()
+        ics_list.append({"name": label, "url": url})
+
+    config["calendar_ics_urls"] = ics_list
+    events, source = fetch_live_calendar_events(config)
+    if source:
+        import datetime
+
+        config["calendar_events"] = events
+        config["calendar_synced_date"] = datetime.date.today().isoformat()
+        config["calendar_source"] = source
+        console.print(
+            f"[bold green]✓ Connected ({source}) — fetched {len(events)} event(s) for today![/bold green]"
+        )
+    else:
+        console.print("[yellow]No live calendar source responded yet; saved config.[/yellow]")
+
+    saved = save_config(config, target_path)
+    console.print(f"[bold green]✓ Saved calendar config to:[/bold green] {saved}")
+    return saved
+
+
+def _run_setup_nest(console: Console, config: dict[str, Any], target_path: Path) -> Path:
+    console.print(
+        Panel.fit(
+            "[bold yellow]DailyDash — Nest Thermostat Setup[/bold yellow]\n"
+            "Google Nest Thermostats do not expose local Wi-Fi HTTP APIs.\n"
+            "You can connect [bold]Google Nest SDM API[/bold], [bold]Home Assistant[/bold], "
+            "or update manual baseline readings right now.",
+            border_style="yellow",
+        )
+    )
+
+    mode = Prompt.ask(
+        "Choose Nest integration mode",
+        choices=["sdm", "ha", "manual"],
+        default="sdm",
+    )
+
+    auth = config.setdefault("smart_home_auth", {})
+    if mode == "sdm":
+        auth["google_sdm_project_id"] = Prompt.ask(
+            "Google Device Access Project ID",
+            default=str(auth.get("google_sdm_project_id", "")),
+        ).strip()
+        auth["google_sdm_client_id"] = Prompt.ask(
+            "OAuth Client ID",
+            default=str(auth.get("google_sdm_client_id", "")),
+        ).strip()
+        auth["google_sdm_client_secret"] = Prompt.ask(
+            "OAuth Client Secret",
+            default=str(auth.get("google_sdm_client_secret", "")),
+        ).strip()
+        auth["google_sdm_refresh_token"] = Prompt.ask(
+            "OAuth Refresh Token (leave blank if using temporary access token)",
+            default=str(auth.get("google_sdm_refresh_token", "")),
+        ).strip()
+        if not auth["google_sdm_refresh_token"]:
+            auth["google_sdm_access_token"] = Prompt.ask(
+                "Temporary SDM Access Token",
+                default=str(auth.get("google_sdm_access_token", "")),
+            ).strip()
+
+        live_tstats = fetch_all_nest_sdm_thermostats(auth_cfg=auth, timeout=4.0)
+        if live_tstats:
+            config["google_home_devices"] = merge_discovered_devices(
+                config.get("google_home_devices", []),
+                live_tstats,
+            )
+            console.print(
+                f"[bold green]✓ Connected to Google Nest SDM — pulled {len(live_tstats)} live thermostat(s)![/bold green]"
+            )
+            for t in live_tstats:
+                console.print(f"  • [bold]{t['name']}[/bold]: {t['state']}")
+        else:
+            console.print("[yellow]Could not pull live thermostats with those SDM credentials yet (saved anyway).[/yellow]")
+
+    elif mode == "ha":
+        auth["ha_url"] = Prompt.ask(
+            "Home Assistant URL (e.g. http://homeassistant.local:8123)",
+            default=str(auth.get("ha_url", "")),
+        ).strip()
+        auth["ha_token"] = Prompt.ask(
+            "Home Assistant Long-Lived Access Token",
+            default=str(auth.get("ha_token", "")),
+        ).strip()
+        live_tstats = fetch_all_nest_sdm_thermostats(auth_cfg=auth, timeout=4.0)
+        if live_tstats:
+            config["google_home_devices"] = merge_discovered_devices(
+                config.get("google_home_devices", []),
+                live_tstats,
+            )
+            console.print(
+                f"[bold green]✓ Connected to Home Assistant — pulled {len(live_tstats)} live thermostat(s)![/bold green]"
+            )
+    else:
+        for dev in config.get("google_home_devices", []):
+            if dev.get("type") != "thermostat":
+                continue
+            console.print(f"\n[bold cyan]{dev.get('name')}[/bold cyan]")
+            amb = float(Prompt.ask("  Current indoor temp (°F)", default=str(dev.get("temp_f", 66))))
+            tgt = float(Prompt.ask("  Target setpoint (°F)", default=str(dev.get("target_f", 67))))
+            dev["temp_f"] = round(amb, 1) if amb % 1 else int(amb)
+            dev["target_f"] = round(tgt, 1) if tgt % 1 else int(tgt)
+            dev["hvac_mode"] = "Heating" if amb < tgt else "Idle"
+            dev["source"] = "Manual"
+            dev["state"] = format_smart_device_state(dev)
+
+    saved = save_config(config, target_path)
+    console.print(f"[bold green]✓ Saved Nest configuration to:[/bold green] {saved}")
+    return saved
+
+
 def _run_interactive_wizard(console: Console, config: dict[str, Any], target_path: Path) -> Path:
     console.print(
         Panel.fit(
             "[bold cyan]DailyDash TUI — Interactive Configuration Wizard[/bold cyan]\n"
-            "Customize your profile, scan your LAN for Google Home & MacBook hosts, and sync Google Workspace.",
+            "Customize your profile, scan your LAN for Google Home & MacBook hosts, and sync your Calendar.",
             border_style="cyan",
         )
     )
@@ -133,8 +285,11 @@ def _run_interactive_wizard(console: Console, config: dict[str, Any], target_pat
         default=str(prof.get("temperature_unit", "fahrenheit")),
     )
 
-    if Confirm.ask("Scan your local network (LAN / mDNS / Google Cast / Matter) for devices now?", default=True):
-        res = scan_network(auth_cfg=config.get("smart_home_auth"))
+    if Confirm.ask("Scan your local network (LAN / mDNS / Google Cast) for devices now?", default=True):
+        res = scan_network(
+            auth_cfg=config.get("smart_home_auth"),
+            existing_devices=config.get("google_home_devices"),
+        )
         _print_scan_results(console, res)
         config["google_home_devices"] = merge_discovered_devices(
             config.get("google_home_devices", []),
@@ -143,11 +298,14 @@ def _run_interactive_wizard(console: Console, config: dict[str, Any], target_pat
         if res.get("managed_hosts"):
             config["managed_hosts"] = list(res["managed_hosts"])[:6]
 
-    if Confirm.ask("Sync live events & tasks from connected Google Calendar & Google Docs now?", default=True):
+    if Confirm.ask("Configure Google Calendar .ics live URLs now?", default=False):
+        _run_setup_calendar(console, config, target_path)
+
+    if Confirm.ask("Sync live events & tasks from connected Calendar / Google Docs now?", default=True):
         sync_config_with_google(config)
         console.print(
-            f"[green]✓ Synced {len(config.get('calendar_events', []))} calendar events "
-            f"and {len(config.get('tasks', []))} tasks from Google Workspace.[/green]"
+            f"[green]✓ Synced {len(config.get('calendar_events', []))} today calendar events "
+            f"and {len(config.get('tasks', []))} tasks.[/green]"
         )
 
     saved = save_config(config, target_path)
@@ -185,12 +343,24 @@ def main(argv: list[str] | None = None) -> int:
 
     config = load_config(target_path)
 
+    if args.setup_calendar:
+        _run_setup_calendar(console, config, target_path)
+        return 0
+
+    if args.setup_nest:
+        _run_setup_nest(console, config, target_path)
+        return 0
+
     if args.configure:
         _run_interactive_wizard(console, config, target_path)
         return 0
 
     if args.scan_network:
-        res = scan_network(subnet=args.subnet, auth_cfg=config.get("smart_home_auth"))
+        res = scan_network(
+            subnet=args.subnet,
+            auth_cfg=config.get("smart_home_auth"),
+            existing_devices=config.get("google_home_devices"),
+        )
         _print_scan_results(console, res)
         config["google_home_devices"] = merge_discovered_devices(
             config.get("google_home_devices", []),
@@ -206,8 +376,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.sync_google:
         sync_config_with_google(config)
         saved = save_config(config, target_path)
+        src = config.get("calendar_source") or "local"
         console.print(
-            f"[bold green]✓ Synced Google Calendar ({len(config.get('calendar_events', []))} events) "
+            f"[bold green]✓ Synced Calendar ({len(config.get('calendar_events', []))} today events via {src}) "
             f"& Google Docs ({len(config.get('tasks', []))} tasks) to:[/bold green] {saved}"
         )
         if not args.export_svg:
