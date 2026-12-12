@@ -21,12 +21,13 @@ DailyDash organizes your daily operational & personal life into **6 distinct, ke
 4. **`[4]` ✅ Tasks & ✉️ Priority Inbox (Live Google Docs Sync)**
    - Syncs directly with your **Shared Shopping List & Weekly Tasks** Google Doc and **1950s SF Home Maintenance Strategy** checklist (`--sync-google` or press `g` inside the TUI).
    - Interactive completion toggling (`Space` / `x`), paired with an unread Priority Inbox & Apps Script Automation summary.
-5. **`[5]` 📅 Today's Calendar & Schedule (Auto-Synced Live)**
+5. **`[5]` 📅 Today's Calendar & 🎟️ Eddie's List Nearby (Auto-Synced Live)**
    - Automatically syncs **today's** events on launch and every 5 minutes via:
      1. **Google Calendar Secret `.ics` URLs** (`dailydash --setup-calendar` — zero OAuth required!)
      2. **Native macOS `Calendar.app`** (`icalBuddy` / `osascript`, automatically reads any Google Calendar synced to Apple Calendar)
      3. **Connected `gcalendar` CLI**
    - Strictly filters to **today's date** so stale events from prior days never appear, and dynamically updates `✓ completed` / `▶ UP NEXT` every minute.
+   - **🎟️ Eddie's List — Nearby Events Sub-Section**: Pulls upcoming live Bay Area events from your **Eddie's List** calendar, calculates distance in miles from your SF home (`profile.latitude`/`longitude`) across 80+ SF neighborhoods & Bay Area venues, sorts closest-first (`1.4m`, `2.6m`, `3.1m`...), and lets you press **`e`** (when Pane 5 is focused) to toggle between **`Near Me (≤10 mi)`** and **`All Bay Area`**.
 6. **`[6]` 🤖 Daily Automations, 🍅 Focus, Git Pulse, Habits & World Clocks**
    - **🤖 Daily Automations Status**: Live health check parsed directly from your **Google Apps Script Status Log** Google Doc (`Weekly Family & Schedule Planner`, `Eddie's List Monthly Calendar Sync`, `Reddit Digest`, and `Archive Labeled Emails` — runtime V8, timezone, and verified output).
    - **🍅 Pomodoro Focus Timer**: Interactive 25-minute countdown (`p` to start/pause, `r` to reset).

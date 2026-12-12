@@ -184,6 +184,49 @@ def test_calendar_pane_filters_out_stale_thanksgiving_events() -> None:
     assert is_stale_fresh is False
 
 
+def test_eddies_list_proximity_sorting_and_scope() -> None:
+    import datetime
+    from daily_dash.google_sync import score_eddies_list_event
+
+    # Verify Balboa Park / SF home proximity scoring puts SF venues far closer than Napa/Santa Rosa
+    d_sf, area_sf = score_eddies_list_event(
+        "The Haunted Toys of Christmas, The Gregangelo Museum",
+        "The Gregangelo Museum",
+        home_lat=37.7249,
+        home_lon=-122.4450,
+    )
+    d_napa, area_napa = score_eddies_list_event(
+        "Santa's Helpers Holiday Market, Napa",
+        "Napa",
+        home_lat=37.7249,
+        home_lon=-122.4450,
+    )
+    assert area_sf == "St. Francis Wood"
+    assert d_sf < 3.0
+    assert area_napa == "Napa"
+    assert d_napa > 30.0
+
+    today_iso = datetime.date.today().isoformat()
+    cfg = {
+        "eddies_list_synced_date": today_iso,
+        "eddies_list_events": [
+            {"date": today_iso, "title": "Far Napa Market", "area": "Napa", "distance_mi": 40.5},
+            {"date": today_iso, "title": "Close SF Event", "area": "Mission SF", "distance_mi": 2.6},
+            {"date": "2020-01-01", "title": "Past Event", "area": "Mission SF", "distance_mi": 1.0},
+        ],
+    }
+    pane = CalendarPane(cfg)
+    # Default: eddies_nearby_only=True (<= 10 mi) and past events filtered out
+    nearby = pane._nearby_eddies_events()
+    assert len(nearby) == 1
+    assert nearby[0]["title"] == "Close SF Event"
+
+    # Toggle to All Bay Area -> includes Napa sorted after Close SF Event
+    pane.eddies_nearby_only = False
+    all_bay = pane._nearby_eddies_events()
+    assert [e["title"] for e in all_bay] == ["Close SF Event", "Far Napa Market"]
+
+
 def test_providers_metrics_tides_and_clocks() -> None:
     metrics = collect_system_metrics("Alex-MacBook-Pro.local")
     assert metrics.hostname == "Alex-MacBook-Pro.local"

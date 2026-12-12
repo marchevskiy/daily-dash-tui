@@ -2,8 +2,8 @@ profile:
   name: Alex
   primary_host: Alex-MacBook-Pro.local
   location: San Francisco, CA
-  latitude: 37.7749
-  longitude: -122.4194
+  latitude: 37.7249
+  longitude: -122.445
   temperature_unit: fahrenheit
   tide_station_id: '9414290'
   tide_station_name: San Francisco (Golden Gate / Ocean Beach)
@@ -13,6 +13,7 @@ profile:
   - marchevskiy@google.com
   - bsluuk01fgq0b4pnilh7cokh02i1s7o0@import.calendar.google.com
   - avv0m5q0qdejhoq2f3fpqq6epqoei0k8@import.calendar.google.com
+  eddies_list_calendar_id: 7f164564ec48502c01792e06368ac9da34d58437f13c7d8a5f617a9e007bfe7c@group.calendar.google.com
   tasks_google_doc_id: 1Eq83UhagQoYmPsa1FgzG-nOhEATU6Hld-0CTZIH3BaY
   automations_google_doc_id: 1K35_qv3yVfncwUodoX-FFTxcB01fscgHzE_cm6MFMFs
   home_maint_sheet_id: 1ZmdplUP0z-RmeyIEXsHgqml59pNDNEMz6LgHFWcVpnA
@@ -24,6 +25,9 @@ refresh_intervals:
 calendar_ics_urls: []
 calendar_synced_date: '2026-12-12'
 calendar_source: Google Calendar CLI
+eddies_list_ics_url: ''
+eddies_list_synced_date: '2026-12-12'
+eddies_list_source: Eddie's List (Google Cal)
 automations:
 - name: Weekly Family & Schedule Planner
   script_id: 1muxR2N_g2W1Zj…
@@ -176,24 +180,6 @@ calendar_events:
   status: upcoming
   calendar: Family
   date: '2026-12-12'
-- time: 07:00 - 14:00
-  title: Alemany Farmers Market
-  location: 100 Alemany Blvd
-  status: upcoming
-  calendar: Family
-  date: '2026-12-12'
-- time: 08:00 - 13:00
-  title: Noe Valley Farmers Market
-  location: Noe Valley Town Square
-  status: upcoming
-  calendar: Family
-  date: '2026-12-12'
-- time: 09:00 - 13:00
-  title: Daly City Farmers Market at Serramonte
-  location: Serramonte Center
-  status: upcoming
-  calendar: Family
-  date: '2026-12-12'
 - time: 10:00 - 12:00
   title: Original Joe's Westlake
   location: 11 Glenwood Avenue
@@ -206,6 +192,127 @@ calendar_events:
   status: up_next
   calendar: Family
   date: '2026-12-12'
+eddies_list_events:
+- date: '2026-12-13'
+  when: Tmrw
+  day_offset: 1
+  title: The Haunted Toys of Christmas, The Gregangelo Museum
+  area: St. Francis Wood
+  distance_mi: 1.4
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Swedish Gingerbread House Party, Civic Kitchen SF
+  area: Mission SF
+  distance_mi: 2.6
+- date: '2026-12-13'
+  when: Tmrw
+  day_offset: 1
+  title: Haight-Nopa Repair Cafe (clothes, toys, electronics & more)
+  area: Haight-Nopa
+  distance_mi: 3.1
+- date: '2026-12-13'
+  when: Tmrw
+  day_offset: 1
+  title: Harvey Milk Photo Center Holiday Craft Fair
+  area: Duboce Park
+  distance_mi: 3.1
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: 'SF Neo-Futurists & Z Space: Infinite Wrench Best of 2026'
+  area: Mission SF
+  distance_mi: 3.4
+- date: '2026-12-13'
+  when: Tmrw
+  day_offset: 1
+  title: Holidaze Market & Light Up the Night Party!, Box Shop
+  area: Hunters Point
+  distance_mi: 3.5
+- date: '2026-12-13'
+  when: Tmrw
+  day_offset: 1
+  title: Caroling In Public, Hayes Valley
+  area: Hayes Valley
+  distance_mi: 3.7
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: 2026 Dogpatch Holiday Market
+  area: Dogpatch SF
+  distance_mi: 3.9
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: 'Root Division Artists’ Fair: Arts, Prints, Jewelry & More, SOMA'
+  area: SOMA SF
+  distance_mi: 3.9
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: SF Board Gaymers Meetup, Dogpatch
+  area: Dogpatch SF
+  distance_mi: 3.9
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Children’s Winter Holiday Fair, Russian Center
+  area: Fillmore SF
+  distance_mi: 4.1
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Another Hole In The Head Film Festival, Balboa Theatre
+  area: Outer Richmond
+  distance_mi: 4.5
+- date: '2026-12-13'
+  when: Tmrw
+  day_offset: 1
+  title: Winter Market, Princess Diaries House, San Francisco
+  area: Pacific Heights
+  distance_mi: 4.6
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Gunhild Carling’s Holiday Spectacular, Biscuit & Blues
+  area: Downtown SF
+  distance_mi: 4.7
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Christmas at Grace Cathedral
+  area: Nob Hill SF
+  distance_mi: 4.9
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Let’s Glow SF | Free Holiday Projection Arts Festival, Downtown
+  area: Downtown SF
+  distance_mi: 5.1
+- date: '2026-12-13'
+  when: Tmrw
+  day_offset: 1
+  title: Sports Basement Holiday Fun Run, Presidio
+  area: Presidio SF
+  distance_mi: 5.2
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: 'Pop-Ups on the Plaza: Black Holiday Market - Foodwise'
+  area: Ferry Plaza
+  distance_mi: 5.6
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Full STEAM Ahead Overnight, USS Hornet, Alameda
+  area: Alameda
+  distance_mi: 8.4
+- date: '2026-12-12'
+  when: Today
+  day_offset: 0
+  title: Invisible City at Art Notel Immersive Experience
+  area: SF Bay
+  distance_mi: 9.5
 habits:
 - name: Walk Kosmo before SF Sunset (~4:52 PM)
   streak: 18

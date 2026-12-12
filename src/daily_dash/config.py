@@ -14,8 +14,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "name": "Alex",
         "primary_host": "Alex-MacBook-Pro.local",
         "location": "San Francisco, CA",
-        "latitude": 37.7749,
-        "longitude": -122.4194,
+        "latitude": 37.7249,
+        "longitude": -122.4450,
         "temperature_unit": "fahrenheit",
         "tide_station_id": "9414290",
         "tide_station_name": "San Francisco (Golden Gate / Ocean Beach)",
@@ -26,6 +26,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "bsluuk01fgq0b4pnilh7cokh02i1s7o0@import.calendar.google.com",
             "avv0m5q0qdejhoq2f3fpqq6epqoei0k8@import.calendar.google.com",
         ],
+        "eddies_list_calendar_id": "7f164564ec48502c01792e06368ac9da34d58437f13c7d8a5f617a9e007bfe7c@group.calendar.google.com",
         "tasks_google_doc_id": "1Eq83UhagQoYmPsa1FgzG-nOhEATU6Hld-0CTZIH3BaY",
         "automations_google_doc_id": "1K35_qv3yVfncwUodoX-FFTxcB01fscgHzE_cm6MFMFs",
         "home_maint_sheet_id": "1ZmdplUP0z-RmeyIEXsHgqml59pNDNEMz6LgHFWcVpnA",
@@ -39,6 +40,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "calendar_ics_urls": [],
     "calendar_synced_date": "2026-12-12",
     "calendar_source": "Google Calendar CLI",
+    "eddies_list_ics_url": "",
+    "eddies_list_synced_date": "2026-12-12",
+    "eddies_list_source": "Eddie's List (Google Cal)",
     "automations": [
         {
             "name": "Weekly Family & Schedule Planner",
@@ -268,6 +272,80 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "calendar": "Family",
         },
     ],
+    "eddies_list_events": [
+        {
+            "date": "2026-12-13",
+            "when": "Tmrw",
+            "day_offset": 1,
+            "title": "The Haunted Toys of Christmas, The Gregangelo Museum",
+            "area": "St. Francis Wood",
+            "distance_mi": 1.4,
+        },
+        {
+            "date": "2026-12-12",
+            "when": "Today",
+            "day_offset": 0,
+            "title": "Swedish Gingerbread House Party, Civic Kitchen SF",
+            "area": "Mission SF",
+            "distance_mi": 2.6,
+        },
+        {
+            "date": "2026-12-13",
+            "when": "Tmrw",
+            "day_offset": 1,
+            "title": "Haight-Nopa Repair Cafe (clothes, toys, electronics & more)",
+            "area": "Haight-Nopa",
+            "distance_mi": 3.1,
+        },
+        {
+            "date": "2026-12-13",
+            "when": "Tmrw",
+            "day_offset": 1,
+            "title": "Harvey Milk Photo Center Holiday Craft Fair",
+            "area": "Duboce Park",
+            "distance_mi": 3.1,
+        },
+        {
+            "date": "2026-12-12",
+            "when": "Today",
+            "day_offset": 0,
+            "title": "SF Neo-Futurists & Z Space: Infinite Wrench Best of 2026",
+            "area": "Mission SF",
+            "distance_mi": 3.4,
+        },
+        {
+            "date": "2026-12-12",
+            "when": "Today",
+            "day_offset": 0,
+            "title": "2026 Dogpatch Holiday Market",
+            "area": "Dogpatch SF",
+            "distance_mi": 3.9,
+        },
+        {
+            "date": "2026-12-12",
+            "when": "Today",
+            "day_offset": 0,
+            "title": "Root Division Artists’ Fair: Arts, Prints, Jewelry & More, SOMA",
+            "area": "SOMA SF",
+            "distance_mi": 3.9,
+        },
+        {
+            "date": "2026-12-12",
+            "when": "Today",
+            "day_offset": 0,
+            "title": "Another Hole In The Head Film Festival, Balboa Theatre",
+            "area": "Outer Richmond",
+            "distance_mi": 4.5,
+        },
+        {
+            "date": "2026-12-12",
+            "when": "Today",
+            "day_offset": 0,
+            "title": "Christmas at Grace Cathedral",
+            "area": "Nob Hill SF",
+            "distance_mi": 4.9,
+        },
+    ],
     "habits": [
         {"name": "Walk Kosmo before SF Sunset (~4:52 PM)", "streak": 18, "done_today": True},
         {"name": "Leo Daycare Pick-up under 8hr window", "streak": 14, "done_today": True},
@@ -352,8 +430,8 @@ def write_sample_config(
     subnet: str | None = None,
 ) -> Path:
     """Write a personalized config.yaml to disk, preserving any existing `smart_home_auth`
-    credentials and `calendar_ics_urls`, optionally pulling live Calendar/Google Docs data
-    and scanning the local network for Google Home / LAN hosts.
+    credentials, `calendar_ics_urls`, and `eddies_list_ics_url`, optionally pulling live
+    Calendar/Google Docs data and scanning the local network for Google Home / LAN hosts.
     """
     path = Path(target_path)
     cfg = copy.deepcopy(DEFAULT_CONFIG)
@@ -367,6 +445,8 @@ def write_sample_config(
                 cfg["smart_home_auth"].update(prev["smart_home_auth"])
             if isinstance(prev.get("calendar_ics_urls"), list) and prev["calendar_ics_urls"]:
                 cfg["calendar_ics_urls"] = prev["calendar_ics_urls"]
+            if prev.get("eddies_list_ics_url"):
+                cfg["eddies_list_ics_url"] = prev["eddies_list_ics_url"]
         except Exception:
             pass
 

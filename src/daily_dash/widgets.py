@@ -717,7 +717,11 @@ class TasksEmailPane(ResponsivePane):
 
 
 class CalendarPane(ResponsivePane):
-    """Pane 5: High-Level Today's Calendar & Up-Next Timeline (strictly filtered to today)."""
+    """Pane 5: High-Level Today's Calendar + Eddie's List Nearby Events sub-section."""
+
+    BINDINGS = [
+        Binding("e", "toggle_eddies_scope", "Eddie's: Nearby/All", show=True),
+    ]
 
     DEFAULT_CSS = """
     CalendarPane {
@@ -733,28 +737,48 @@ class CalendarPane(ResponsivePane):
     }
     """
 
+    eddies_nearby_only: reactive[bool] = reactive(True)
+
     def __init__(self, config: dict[str, Any], **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.events: list[dict[str, Any]] = list(config.get("calendar_events", []))
         self.synced_date: str = str(config.get("calendar_synced_date", ""))
         self.calendar_source: str = str(config.get("calendar_source", ""))
+        self.eddies_events: list[dict[str, Any]] = list(config.get("eddies_list_events", []))
+        self.eddies_synced_date: str = str(config.get("eddies_list_synced_date", ""))
+        self.eddies_source: str = str(config.get("eddies_list_source", ""))
         today_label = datetime.date.today().strftime("%a, %b %d")
-        self.border_title = f" 📅 Today's Calendar ({today_label}) [g: Sync] "
+        self.border_title = f" 📅 Today's Calendar ({today_label}) & 🎟️ Eddie's List [g: Sync | e: Near/All] "
 
     def reload_events(
         self,
         events: list[dict[str, Any]],
         synced_date: str | None = None,
         source: str | None = None,
+        eddies_events: list[dict[str, Any]] | None = None,
+        eddies_synced_date: str | None = None,
+        eddies_source: str | None = None,
     ) -> None:
         self.events = list(events)
         if synced_date is not None:
             self.synced_date = synced_date
         if source is not None:
             self.calendar_source = source
+        if eddies_events is not None:
+            self.eddies_events = list(eddies_events)
+        if eddies_synced_date is not None:
+            self.eddies_synced_date = eddies_synced_date
+        if eddies_source is not None:
+            self.eddies_source = eddies_source
         today_label = datetime.date.today().strftime("%a, %b %d")
-        self.border_title = f" 📅 Today's Calendar ({today_label}) [g: Sync] "
+        self.border_title = f" 📅 Today's Calendar ({today_label}) & 🎟️ Eddie's List [g: Sync | e: Near/All] "
         self.refresh_view()
+
+    def watch_eddies_nearby_only(self) -> None:
+        self.refresh_view()
+
+    def action_toggle_eddies_scope(self) -> None:
+        self.eddies_nearby_only = not self.eddies_nearby_only
 
     def on_mount(self) -> None:
         self.refresh_view()
@@ -800,10 +824,38 @@ class CalendarPane(ResponsivePane):
 
         return enriched, is_stale
 
+    def _nearby_eddies_events(self) -> list[dict[str, Any]]:
+        """Filter out past Eddie's List events, recompute Today/Tmrw label, and sort by proximity."""
+        today = datetime.date.today()
+        today_iso = today.isoformat()
+        fresh: list[dict[str, Any]] = []
+
+        for ev in self.eddies_events:
+            ev_date_str = str(ev.get("date", "")).strip()
+            if ev_date_str and ev_date_str < today_iso:
+                continue
+            item = dict(ev)
+            dist = float(item.get("distance_mi", 9.5))
+            if self.eddies_nearby_only and dist > 10.0:
+                continue
+            try:
+                d_obj = datetime.date.fromisoformat(ev_date_str) if ev_date_str else today
+                offset = (d_obj - today).days
+                item["when"] = "Today" if offset <= 0 else ("Tmrw" if offset == 1 else d_obj.strftime("%a"))
+                item["day_offset"] = max(0, offset)
+            except Exception:
+                item["when"] = item.get("when", "Today")
+                item["day_offset"] = 0
+            fresh.append(item)
+
+        fresh.sort(key=lambda x: (float(x.get("distance_mi", 9.5)), int(x.get("day_offset", 0)), str(x.get("title", ""))))
+        return fresh
+
     def _build_renderable(self) -> Group:
         _, h, is_zoomed = self._dims()
         today_label = datetime.date.today().strftime("%a, %b %d, %Y")
         today_events, is_stale = self._today_events_with_live_status()
+        eddies_list = self._nearby_eddies_events()
 
         up_next = next((e for e in today_events if e.get("status") == "up_next"), None)
         banner = Text()
@@ -821,62 +873,117 @@ class CalendarPane(ResponsivePane):
             src_note = f" ({self.calendar_source})" if self.calendar_source else ""
             banner.append(f"✨ {today_label}: No events scheduled today{src_note}", style="bold green")
 
+        render_parts: list[Any] = [banner, _pane_divider()]
+
         if is_stale:
-            hint = Text(
-                "Cached events from an older date were hidden so stale schedules never appear.\n"
-                "Run `dailydash --setup-calendar` to add your Google Calendar .ics URL (zero OAuth)\n"
-                "or allow macOS Calendar.app access, then press 'g' to sync live.",
-                style="grey70",
+            render_parts.append(
+                Text(
+                    "Stale events from older dates are hidden. Run `dailydash --setup-calendar` to add\n"
+                    "your Google Calendar & Eddie's List .ics URLs (zero OAuth), then press 'g'.",
+                    style="grey70",
+                )
             )
-            return Group(banner, _pane_divider(), hint)
+        else:
+            table = Table(
+                show_header=True,
+                header_style="bold #f472b6",
+                box=None,
+                padding=(0, 1),
+                expand=True,
+            )
+            table.add_column("TIME", width=13)
+            table.add_column("TODAY'S SCHEDULE", ratio=2)
+            table.add_column("CAL", width=9)
+            table.add_column("LOCATION", ratio=1, style="grey70")
 
-        table = Table(
-            show_header=True,
-            header_style="bold #f472b6",
-            box=None,
-            padding=(0, 1),
-            expand=True,
-        )
-        table.add_column("TIME", width=14)
-        table.add_column("EVENT / RESPONSIBILITY", ratio=2)
-        table.add_column("CAL", width=10)
-        table.add_column("LOCATION", ratio=1, style="grey70")
+            cal_colors = {
+                "Work": "cyan",
+                "Personal": "green",
+                "Health": "yellow",
+                "Family": "magenta",
+                "Hockey": "bright_blue",
+                "macOS": "bright_cyan",
+            }
 
-        cal_colors = {
-            "Work": "cyan",
-            "Personal": "green",
-            "Health": "yellow",
-            "Family": "magenta",
-            "Hockey": "bright_blue",
-            "macOS": "bright_cyan",
-        }
+            max_ev = len(today_events) if is_zoomed else max(3, min(len(today_events), max(4, (h - 9) // 2 + 1)))
+            for ev in today_events[:max_ev]:
+                st = ev.get("status", "upcoming")
+                cal = ev.get("calendar", "Family")
+                if st == "completed":
+                    t_style = "strike grey50"
+                    prefix = "✓ "
+                elif st == "up_next":
+                    t_style = "bold bright_white"
+                    prefix = "▶ "
+                else:
+                    t_style = "white"
+                    prefix = "  "
 
-        max_ev = len(today_events) if is_zoomed else max(6, h - 5)
-        for ev in today_events[:max_ev]:
-            st = ev.get("status", "upcoming")
-            cal = ev.get("calendar", "Family")
-            if st == "completed":
-                t_style = "strike grey50"
-                prefix = "✓ "
-            elif st == "up_next":
-                t_style = "bold bright_white"
-                prefix = "▶ "
-            else:
-                t_style = "white"
-                prefix = "  "
+                loc_str = str(ev.get("location", ""))
+                if not is_zoomed:
+                    loc_str = loc_str[:15]
 
-            loc_str = str(ev.get("location", ""))
-            if not is_zoomed:
-                loc_str = loc_str[:16]
+                table.add_row(
+                    Text(str(ev.get("time", "")), style="bold #f472b6" if st == "up_next" else "grey70"),
+                    Text(f"{prefix}{ev.get('title', '')}", style=t_style),
+                    Text(cal, style=cal_colors.get(cal, "white")),
+                    loc_str,
+                )
+            render_parts.append(table)
 
-            table.add_row(
-                Text(str(ev.get("time", "")), style="bold #f472b6" if st == "up_next" else "grey70"),
-                Text(f"{prefix}{ev.get('title', '')}", style=t_style),
-                Text(cal, style=cal_colors.get(cal, "white")),
-                loc_str,
+        # Sub-section: Eddie's List Live Events Near Me (Sorted by Distance)
+        render_parts.append(_pane_divider())
+        scope_label = "Near Me (≤10 mi)" if self.eddies_nearby_only else "All Bay Area"
+        eddie_hdr = Text()
+        eddie_hdr.append("🎟️ Eddie's List — ", style="bold #38bdf8")
+        eddie_hdr.append(f"{scope_label} ", style="bold bright_green" if self.eddies_nearby_only else "bold yellow")
+        eddie_hdr.append(f"({len(eddies_list)} live) ", style="grey78")
+        eddie_hdr.append("[e: Toggle]", style="dim")
+        render_parts.append(eddie_hdr)
+
+        if eddies_list:
+            e_table = Table(
+                show_header=is_zoomed,
+                header_style="bold #38bdf8",
+                box=None,
+                padding=(0, 1),
+                expand=True,
+            )
+            e_table.add_column("WHEN", width=6)
+            e_table.add_column("NEARBY EVENT", ratio=3)
+            e_table.add_column("AREA", style="cyan", width=16 if is_zoomed else 13)
+            e_table.add_column("DIST", justify="right", width=7)
+
+            max_eddie = 14 if is_zoomed else max(3, h - 12)
+            for item in eddies_list[:max_eddie]:
+                dist = float(item.get("distance_mi", 9.5))
+                if dist <= 5.0:
+                    d_style = "bold bright_green"
+                elif dist <= 12.0:
+                    d_style = "cyan"
+                elif dist <= 25.0:
+                    d_style = "yellow"
+                else:
+                    d_style = "grey62"
+
+                when_str = str(item.get("when", "Today"))
+                w_style = "bold bright_magenta" if when_str == "Today" else "grey78"
+                e_table.add_row(
+                    Text(when_str, style=w_style),
+                    Text(str(item.get("title", "")), style="white"),
+                    str(item.get("area", "SF Bay"))[: (16 if is_zoomed else 13)],
+                    Text(f"{dist:4.1f}m", style=d_style),
+                )
+            render_parts.append(e_table)
+        else:
+            render_parts.append(
+                Text(
+                    "No nearby Eddie's List events loaded. Press 'e' for All Bay Area or run `dailydash --setup-calendar`.",
+                    style="italic grey58",
+                )
             )
 
-        return Group(banner, _pane_divider(), table)
+        return Group(*render_parts)
 
 
 class CommunityExtrasPane(ResponsivePane):

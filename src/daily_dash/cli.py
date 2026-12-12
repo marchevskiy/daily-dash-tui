@@ -26,7 +26,11 @@ from daily_dash.discovery import (
     format_smart_device_state,
     scan_network,
 )
-from daily_dash.google_sync import fetch_live_calendar_events, sync_config_with_google
+from daily_dash.google_sync import (
+    fetch_eddies_list_events,
+    fetch_live_calendar_events,
+    sync_config_with_google,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -151,10 +155,18 @@ def _run_setup_calendar(console: Console, config: dict[str, Any], target_path: P
         ics_list.append({"name": label, "url": url})
 
     config["calendar_ics_urls"] = ics_list
+
+    eddie_url = Prompt.ask(
+        "Paste Eddie's List Google Calendar .ics URL (optional, press Enter to keep current)",
+        default=str(config.get("eddies_list_ics_url", "")),
+    ).strip()
+    if eddie_url:
+        config["eddies_list_ics_url"] = eddie_url
+
+    import datetime
+
     events, source = fetch_live_calendar_events(config)
     if source:
-        import datetime
-
         config["calendar_events"] = events
         config["calendar_synced_date"] = datetime.date.today().isoformat()
         config["calendar_source"] = source
@@ -162,7 +174,16 @@ def _run_setup_calendar(console: Console, config: dict[str, Any], target_path: P
             f"[bold green]✓ Connected ({source}) — fetched {len(events)} event(s) for today![/bold green]"
         )
     else:
-        console.print("[yellow]No live calendar source responded yet; saved config.[/yellow]")
+        console.print("[yellow]No live personal calendar source responded yet; saved config.[/yellow]")
+
+    eddie_events, eddie_src = fetch_eddies_list_events(config)
+    if eddie_src:
+        config["eddies_list_events"] = eddie_events
+        config["eddies_list_synced_date"] = datetime.date.today().isoformat()
+        config["eddies_list_source"] = eddie_src
+        console.print(
+            f"[bold cyan]✓ Connected ({eddie_src}) — sorted {len(eddie_events)} nearby events by distance![/bold cyan]"
+        )
 
     saved = save_config(config, target_path)
     console.print(f"[bold green]✓ Saved calendar config to:[/bold green] {saved}")

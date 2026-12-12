@@ -219,6 +219,9 @@ class DailyDashApp(App[None]):
                 self.config.get("calendar_events", []),
                 synced_date=self.config.get("calendar_synced_date"),
                 source=self.config.get("calendar_source"),
+                eddies_events=self.config.get("eddies_list_events", []),
+                eddies_synced_date=self.config.get("eddies_list_synced_date"),
+                eddies_source=self.config.get("eddies_list_source"),
             )
         for pane in self.query(CommunityExtrasPane):
             pane.reload_automations(self.config.get("automations", []))
@@ -226,8 +229,8 @@ class DailyDashApp(App[None]):
             src = self.config.get("calendar_source") or "local"
             self.notify(
                 f"Synced {len(self.config.get('calendar_events', []))} today events ({src}), "
-                f"{len(self.config.get('tasks', []))} tasks & "
-                f"{len(self.config.get('automations', []))} automations",
+                f"{len(self.config.get('eddies_list_events', []))} Eddie's List nearby & "
+                f"{len(self.config.get('tasks', []))} tasks",
                 title="Sync Complete",
             )
 

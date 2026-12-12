@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime
 import html
 import json
+import math
 import os
 import platform
 import re
@@ -19,6 +20,7 @@ import httpx
 
 SHARED_SHOPPING_TASKS_DOC_ID = "1Eq83UhagQoYmPsa1FgzG-nOhEATU6Hld-0CTZIH3BaY"
 APPS_SCRIPT_STATUS_DOC_ID = "1K35_qv3yVfncwUodoX-FFTxcB01fscgHzE_cm6MFMFs"
+EDDIES_LIST_CALENDAR_ID = "7f164564ec48502c01792e06368ac9da34d58437f13c7d8a5f617a9e007bfe7c@group.calendar.google.com"
 
 DEFAULT_CALENDARS: list[tuple[str, str]] = [
     ("mjalexja@gmail.com", "Family"),
@@ -614,7 +616,8 @@ def fetch_live_calendar_events(
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Try all available live calendar providers in priority order:
     1. Connected `gcalendar` CLI (Antigravity VM / installed CLI)
-    2. Configured Google Calendar `.ics` private/public URLs (`calendar_ics_urls` in config.yaml)
+    2. Configured Google Calendar `.ics` private/public URLs (`calendar_ics_urls` in config.yaml,
+       excluding Eddie's List feeds which are routed to the Eddie's List Nearby sub-section)
     3. Local macOS Calendar.app (`icalBuddy` or `osascript` JXA)
     Returns `(events, source_name)` or `([], None)` if no live source succeeded.
     """
@@ -625,8 +628,12 @@ def fetch_live_calendar_events(
     if gcal_ok:
         return gcal_events, "Google Calendar CLI"
 
-    # 2. Google Calendar iCal .ics URLs
-    ics_urls = cfg.get("calendar_ics_urls") or []
+    # 2. Google Calendar iCal .ics URLs (excluding Eddie's List)
+    ics_urls = [
+        u
+        for u in (cfg.get("calendar_ics_urls") or [])
+        if not (isinstance(u, dict) and "eddie" in str(u.get("name", "")).lower())
+    ]
     env_ics = os.environ.get("GOOGLE_CALENDAR_ICS_URL")
     if env_ics:
         ics_urls = list(ics_urls) + [{"name": "Google Cal", "url": env_ics}]
@@ -635,12 +642,284 @@ def fetch_live_calendar_events(
         if ics_events or any(bool(u) for u in ics_urls):
             return ics_events, "Google Calendar (.ics)"
 
-    # 3. Native macOS Calendar.app
+    # 3. Native macOS Calendar.app (filter out Eddie's List events from personal schedule)
     mac_events, mac_ok = fetch_macos_calendar_events(target_date=day)
     if mac_ok:
-        return mac_events, "macOS Calendar.app"
+        filtered = [e for e in mac_events if "eddie" not in str(e.get("calendar", "")).lower()]
+        return filtered, "macOS Calendar.app"
 
     return [], None
+
+
+# Bay Area & San Francisco neighborhood/venue coordinate directory for Eddie's List proximity sorting
+# Maps lowercase keyword -> (latitude, longitude, clean display area)
+BAY_AREA_LOCATIONS: dict[str, tuple[float, float, str]] = {
+    # South / West SF (closest to Balboa Park / Glen Park)
+    "balboa park": (37.7216, -122.4475, "Balboa Park"),
+    "glen park": (37.7340, -122.4335, "Glen Park"),
+    "excelsior": (37.7248, -122.4264, "Excelsior"),
+    "ingleside": (37.7245, -122.4565, "Ingleside"),
+    "gregangelo museum": (37.7358, -122.4673, "St. Francis Wood"),
+    "st. francis wood": (37.7358, -122.4673, "St. Francis Wood"),
+    "west portal": (37.7405, -122.4660, "West Portal"),
+    "noe valley": (37.7502, -122.4337, "Noe Valley"),
+    "bernal heights": (37.7390, -122.4153, "Bernal Heights"),
+    "box shop": (37.7315, -122.3822, "Hunters Point"),
+    "bayview": (37.7294, -122.3895, "Bayview"),
+    "daly city": (37.6879, -122.4702, "Daly City"),
+    "serramonte": (37.6716, -122.4714, "Daly City"),
+    # Central SF
+    "civic kitchen": (37.7568, -122.4214, "Mission SF"),
+    "z space": (37.7652, -122.4106, "Mission SF"),
+    "mission": (37.7599, -122.4148, "Mission SF"),
+    "castro": (37.7609, -122.4350, "Castro SF"),
+    "harvey milk photo": (37.7695, -122.4358, "Duboce Park"),
+    "duboce": (37.7695, -122.4338, "Duboce Park"),
+    "dogpatch": (37.7585, -122.3879, "Dogpatch SF"),
+    "potrero": (37.7605, -122.4009, "Potrero Hill"),
+    "haight": (37.7692, -122.4481, "Haight-Nopa"),
+    "nopa": (37.7745, -122.4384, "Haight-Nopa"),
+    "golden gate park": (37.7694, -122.4862, "GG Park"),
+    "sunset": (37.7534, -122.4945, "Sunset SF"),
+    "hayes valley": (37.7764, -122.4242, "Hayes Valley"),
+    "root division": (37.7755, -122.4126, "SOMA SF"),
+    "soma": (37.7785, -122.4056, "SOMA SF"),
+    "balboa theatre": (37.7759, -122.4976, "Outer Richmond"),
+    "richmond": (37.7799, -122.4836, "Richmond SF"),
+    "russian center": (37.7848, -122.4398, "Fillmore SF"),
+    "fillmore": (37.7842, -122.4332, "Fillmore SF"),
+    "japantown": (37.7854, -122.4294, "Japantown SF"),
+    # Downtown / North SF
+    "biscuit & blues": (37.7873, -122.4101, "Downtown SF"),
+    "biscuits & blues": (37.7873, -122.4101, "Downtown SF"),
+    "union square": (37.7879, -122.4075, "Union Square"),
+    "downtown": (37.7897, -122.4014, "Downtown SF"),
+    "grace cathedral": (37.7919, -122.4132, "Nob Hill SF"),
+    "nob hill": (37.7930, -122.4161, "Nob Hill SF"),
+    "ferry plaza": (37.7955, -122.3937, "Ferry Plaza"),
+    "foodwise": (37.7955, -122.3937, "Ferry Plaza"),
+    "embarcadero": (37.7955, -122.3937, "Embarcadero"),
+    "princess diaries": (37.7914, -122.4392, "Pacific Heights"),
+    "pacific heights": (37.7925, -122.4382, "Pacific Heights"),
+    "presidio": (37.7989, -122.4662, "Presidio SF"),
+    "marina": (37.8015, -122.4368, "Marina SF"),
+    "north beach": (37.8005, -122.4091, "North Beach"),
+    "chinatown": (37.7941, -122.4078, "Chinatown SF"),
+    "fort mason": (37.8067, -122.4317, "Fort Mason"),
+    "san francisco": (37.7749, -122.4194, "San Francisco"),
+    # Peninsula / South Bay
+    "south san francisco": (37.6547, -122.4077, "South SF"),
+    "pacifica": (37.6138, -122.4869, "Pacifica"),
+    "burlingame": (37.5841, -122.3661, "Burlingame"),
+    "san mateo": (37.5630, -122.3255, "San Mateo"),
+    "redwood city": (37.4852, -122.2364, "Redwood City"),
+    "menlo park": (37.4530, -122.1817, "Menlo Park"),
+    "palo alto": (37.4419, -122.1430, "Palo Alto"),
+    "mountain view": (37.3861, -122.0839, "Mountain View"),
+    "sunnyvale": (37.3688, -122.0363, "Sunnyvale"),
+    "santana row": (37.3209, -121.9479, "San Jose"),
+    "the ritz": (37.3302, -121.8856, "San Jose"),
+    "san jose": (37.3382, -121.8863, "San Jose"),
+    "san josé": (37.3382, -121.8863, "San Jose"),
+    # East Bay
+    "uss hornet": (37.7726, -122.3027, "Alameda"),
+    "alameda": (37.7652, -122.2416, "Alameda"),
+    "oakland": (37.8044, -122.2712, "Oakland"),
+    "emeryville": (37.8313, -122.2852, "Emeryville"),
+    "berkeley": (37.8715, -122.2730, "Berkeley"),
+    "east bay": (37.8300, -122.2700, "East Bay"),
+    "lafayette": (37.8858, -122.1180, "Lafayette"),
+    "walnut creek": (37.9101, -122.0652, "Walnut Creek"),
+    # North Bay
+    "sausalito": (37.8591, -122.4853, "Sausalito"),
+    "mill valley": (37.9060, -122.5450, "Mill Valley"),
+    "ross": (37.9624, -122.5550, "Ross / Marin"),
+    "san rafael": (37.9735, -122.5311, "San Rafael"),
+    "bolinas": (37.9094, -122.6864, "Bolinas"),
+    "marin": (37.9500, -122.5500, "Marin"),
+    "napa": (38.2975, -122.2869, "Napa"),
+    "sebastopol": (38.4021, -122.8239, "Sebastopol"),
+    "santa rosa": (38.4405, -122.7141, "Santa Rosa"),
+    "windsor": (38.5471, -122.8164, "Windsor"),
+}
+
+_SORTED_BAY_AREA_KEYS: list[str] = sorted(BAY_AREA_LOCATIONS.keys(), key=len, reverse=True)
+
+
+def _haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Compute great-circle distance in miles between two lat/lon pairs."""
+    r_mi = 3958.8
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * r_mi * math.asin(math.sqrt(a)), 1)
+
+
+def score_eddies_list_event(
+    title: str,
+    location: str,
+    home_lat: float = 37.7249,
+    home_lon: float = -122.4450,
+) -> tuple[float, str]:
+    """Estimate distance in miles from home_lat/home_lon and extract a clean area name
+    for an Eddie's List event by matching SF neighborhoods, venues, and Bay Area cities.
+    """
+    haystack = f"{location} {title}".lower()
+    # Skip generic "san francisco bay area" so specific venues/cities match first
+    clean_haystack = haystack.replace("san francisco bay area", "")
+
+    for key in _SORTED_BAY_AREA_KEYS:
+        if key in clean_haystack:
+            lat, lon, label = BAY_AREA_LOCATIONS[key]
+            return _haversine_miles(home_lat, home_lon, lat, lon), label
+
+    # Fallback if only generic "San Francisco Bay Area, CA" was provided
+    return 9.5, "SF Bay"
+
+
+def fetch_eddies_list_events(
+    cfg: dict[str, Any],
+    target_date: datetime.date | None = None,
+    days_ahead: int = 2,
+    tz_name: str = "America/Los_Angeles",
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Fetch upcoming live Eddie's List events (today through `days_ahead` days),
+    compute proximity in miles from `profile.latitude`/`profile.longitude`, and sort
+    with closest nearby events first.
+    """
+    day = target_date or datetime.date.today()
+    prof = cfg.get("profile", {})
+    home_lat = float(prof.get("latitude", 37.7249))
+    home_lon = float(prof.get("longitude", -122.4450))
+    local_tz = _get_local_tz(tz_name)
+    cal_id = str(prof.get("eddies_list_calendar_id") or EDDIES_LIST_CALENDAR_ID)
+
+    raw_events: list[dict[str, Any]] = []
+    source_used: str | None = None
+
+    # 1. Try connected gcalendar CLI
+    if shutil.which("gcalendar"):
+        start_dt = datetime.datetime(day.year, day.month, day.day, 0, 0, 0, tzinfo=local_tz)
+        end_day = day + datetime.timedelta(days=days_ahead)
+        end_dt = datetime.datetime(end_day.year, end_day.month, end_day.day, 23, 59, 59, tzinfo=local_tz)
+        try:
+            proc = subprocess.run(
+                [
+                    "gcalendar",
+                    "readonly",
+                    "events",
+                    "--cal",
+                    cal_id,
+                    "--start",
+                    start_dt.isoformat(),
+                    "--end",
+                    end_dt.isoformat(),
+                    "--max",
+                    "60",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=6.0,
+            )
+            if proc.returncode == 0:
+                source_used = "Eddie's List (Google Cal)"
+                parsed = json.loads(proc.stdout or "[]") or []
+                for ev in parsed:
+                    title = str(ev.get("summary") or "").strip()
+                    if not title:
+                        continue
+                    s_raw = (ev.get("start") or {}).get("dateTime") or (ev.get("start") or {}).get("date") or ""
+                    e_raw = (ev.get("end") or {}).get("dateTime") or (ev.get("end") or {}).get("date") or ""
+                    ev_date = s_raw[:10] if len(s_raw) >= 10 else day.isoformat()
+                    # Multi-day events that started earlier and are still running today count as Today!
+                    if ev_date < day.isoformat():
+                        if e_raw[:10] > day.isoformat():
+                            ev_date = day.isoformat()
+                        else:
+                            continue
+                    loc = str(ev.get("location") or "San Francisco Bay Area, CA")
+                    raw_events.append({"date": ev_date, "title": title, "location": loc})
+        except Exception:
+            pass
+
+    # 2. Try configured Eddie's List .ics URL (either `eddies_list_ics_url` or entry named Eddie's List)
+    if source_used is None:
+        eddie_urls: list[Any] = []
+        if cfg.get("eddies_list_ics_url"):
+            eddie_urls.append({"name": "Eddie's List", "url": cfg["eddies_list_ics_url"]})
+        for u in cfg.get("calendar_ics_urls") or []:
+            if isinstance(u, dict) and "eddie" in str(u.get("name", "")).lower():
+                eddie_urls.append(u)
+        if eddie_urls:
+            for offset in range(days_ahead + 1):
+                d_check = day + datetime.timedelta(days=offset)
+                evs = fetch_ics_calendar_events(eddie_urls, target_date=d_check, tz_name=tz_name)
+                for ev in evs:
+                    raw_events.append(
+                        {
+                            "date": d_check.isoformat(),
+                            "title": ev.get("title", ""),
+                            "location": ev.get("location", ""),
+                        }
+                    )
+            source_used = "Eddie's List (.ics)"
+
+    # 3. Try macOS Calendar.app if an Eddie's List calendar is synced locally
+    if source_used is None and platform.system() == "Darwin":
+        mac_evs, mac_ok = fetch_macos_calendar_events(target_date=day, tz_name=tz_name)
+        if mac_ok:
+            eddie_mac = [e for e in mac_evs if "eddie" in str(e.get("calendar", "")).lower()]
+            if eddie_mac:
+                source_used = "Eddie's List (macOS)"
+                for ev in eddie_mac:
+                    raw_events.append(
+                        {
+                            "date": day.isoformat(),
+                            "title": ev.get("title", ""),
+                            "location": ev.get("location", ""),
+                        }
+                    )
+
+    if source_used is None:
+        return [], None
+
+    # Deduplicate by normalized title prefix and score distance
+    seen_titles: set[str] = set()
+    scored: list[dict[str, Any]] = []
+    for ev in raw_events:
+        title = ev["title"].strip()
+        # Normalize minor duplicates like "Pop-Ups on the Plaza: Black Holiday Market - Foodwise" vs ", Ferry Plaza"
+        norm_key = re.sub(r"[^a-z0-9]+", " ", title.lower().split(" - ")[0].split(",")[0]).strip()
+        if not norm_key or norm_key in seen_titles:
+            continue
+        seen_titles.add(norm_key)
+
+        dist_mi, area = score_eddies_list_event(title, ev["location"], home_lat=home_lat, home_lon=home_lon)
+        ev_date_str = ev["date"]
+        try:
+            d_obj = datetime.date.fromisoformat(ev_date_str)
+            day_offset = (d_obj - day).days
+            when_label = "Today" if day_offset <= 0 else ("Tmrw" if day_offset == 1 else d_obj.strftime("%a %m/%d"))
+        except Exception:
+            day_offset = 0
+            when_label = "Today"
+
+        scored.append(
+            {
+                "date": ev_date_str,
+                "when": when_label,
+                "day_offset": max(0, day_offset),
+                "title": title,
+                "area": area,
+                "distance_mi": dist_mi,
+            }
+        )
+
+    # Sort primarily by proximity (closest first!), breaking ties by Today before Tomorrow
+    scored.sort(key=lambda item: (item["distance_mi"], item["day_offset"], item["title"]))
+    return scored[:20], source_used
 
 
 def fetch_google_docs_tasks(doc_id: str = SHARED_SHOPPING_TASKS_DOC_ID) -> list[dict[str, Any]]:
@@ -768,8 +1047,8 @@ def fetch_apps_script_automations(doc_id: str = APPS_SCRIPT_STATUS_DOC_ID) -> li
 
 
 def sync_config_with_google(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Update a config dictionary in-place with today's live Calendar events, Google Docs tasks,
-    and daily Apps Script automation health statuses.
+    """Update a config dictionary in-place with today's live Calendar events, nearby Eddie's List
+    events sorted by proximity, Google Docs tasks, and daily Apps Script automation health statuses.
     """
     today_iso = datetime.date.today().isoformat()
     events, source = fetch_live_calendar_events(cfg)
@@ -777,6 +1056,12 @@ def sync_config_with_google(cfg: dict[str, Any]) -> dict[str, Any]:
         cfg["calendar_events"] = events
         cfg["calendar_synced_date"] = today_iso
         cfg["calendar_source"] = source
+
+    eddie_events, eddie_src = fetch_eddies_list_events(cfg)
+    if eddie_src is not None:
+        cfg["eddies_list_events"] = eddie_events
+        cfg["eddies_list_synced_date"] = today_iso
+        cfg["eddies_list_source"] = eddie_src
 
     tasks = fetch_google_docs_tasks()
     if tasks:
